@@ -103,6 +103,7 @@ Códigos HTTP utilizados:
       ]
     }
 
+- **Reglas**: `delivery_address` es obligatoria, máximo **200 caracteres** (tras `trim`). `notes` es opcional, máximo **500 caracteres** (tras `trim`); si falta o queda vacía se guarda como `null`.
 - **Respuesta `201 Created`**:
 
     {
@@ -120,7 +121,7 @@ Códigos HTTP utilizados:
       "updated_at": "2026-12-14T15:00:00.000Z"
     }
 
-- **Errores**: `400` (sin ítems, más de 20 ítems, cantidades/precios inválidos o dirección vacía), `401`, `403` (si intenta crear un `operator`).
+- **Errores**: `400` (sin ítems, más de 20 ítems, cantidades/precios inválidos, dirección vacía o dirección/notas que excedan 200/500 caracteres), `401`, `403` (si intenta crear un `operator`).
 
 ### `GET /api/orders`
 - **Acceso**: `client` y `operator`.

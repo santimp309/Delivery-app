@@ -13,6 +13,8 @@ const VALID_STATUSES = new Set(Object.values(ORDER_STATUS));
 const CENTS_PER_UNIT = 100;
 const MIN_ITEM_QUANTITY = 1;
 const MAX_ITEMS_PER_ORDER = 20;
+const MAX_DELIVERY_ADDRESS_LENGTH = 200;
+const MAX_NOTES_LENGTH = 500;
 const EMPTY_TARGETS = new Set();
 
 const TRANSITIONS = Object.freeze({
@@ -52,12 +54,14 @@ const ERROR_MESSAGES = {
   sameStatus: 'El pedido ya se encuentra en ese estado',
   invalidTransition: 'Transición de estado no permitida',
   emptyAddress: 'La dirección de entrega es obligatoria',
+  addressTooLong: `La dirección de entrega no puede superar los ${MAX_DELIVERY_ADDRESS_LENGTH} caracteres`,
   invalidItems: 'El pedido debe incluir al menos un ítem',
   tooManyItems: `El pedido no puede superar los ${MAX_ITEMS_PER_ORDER} ítems`,
   invalidItemName: 'Cada ítem debe tener un nombre válido',
   invalidItemQuantity: `La cantidad de cada ítem debe ser un entero mayor o igual a ${MIN_ITEM_QUANTITY}`,
   invalidItemPrice: 'El precio unitario de cada ítem debe ser mayor a 0',
   invalidNotes: 'Las notas deben ser texto',
+  notesTooLong: `Las notas no pueden superar los ${MAX_NOTES_LENGTH} caracteres`,
   invalidTotal: 'El monto total del pedido debe ser mayor a 0',
 };
 
@@ -111,12 +115,26 @@ function assertOwnership(order, user) {
   }
 }
 
+function assertWithinMaxLength(value, maxLength, errorMessage) {
+  if (value.length > maxLength) {
+    throw new OrderError(errorMessage, HTTP_STATUS.badRequest);
+  }
+}
+
 function normalizeAddress(deliveryAddress) {
   if (!isNonEmptyString(deliveryAddress)) {
     throw new OrderError(ERROR_MESSAGES.emptyAddress, HTTP_STATUS.badRequest);
   }
 
-  return deliveryAddress.trim();
+  const trimmedAddress = deliveryAddress.trim();
+
+  assertWithinMaxLength(
+    trimmedAddress,
+    MAX_DELIVERY_ADDRESS_LENGTH,
+    ERROR_MESSAGES.addressTooLong
+  );
+
+  return trimmedAddress;
 }
 
 function normalizeNotes(notes) {
@@ -129,6 +147,9 @@ function normalizeNotes(notes) {
   }
 
   const trimmedNotes = notes.trim();
+
+  assertWithinMaxLength(trimmedNotes, MAX_NOTES_LENGTH, ERROR_MESSAGES.notesTooLong);
+
   return trimmedNotes === '' ? null : trimmedNotes;
 }
 

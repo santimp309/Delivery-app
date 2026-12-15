@@ -38,6 +38,8 @@ const EXPECTED_TOTAL = 85;
 const ORDERS_PATH = '/api/orders';
 const NON_EXISTENT_ID = 999999;
 const MAX_ITEMS_PER_ORDER = 20;
+const MAX_DELIVERY_ADDRESS_LENGTH = 200;
+const MAX_NOTES_LENGTH = 500;
 
 const tokens = {};
 const userIds = {};
@@ -55,6 +57,8 @@ const buildItems = (count) =>
     quantity: 1,
     unit_price: 10,
   }));
+
+const buildText = (length) => 'x'.repeat(length);
 
 const listOrders = (token, query = '') =>
   request(app).get(`${ORDERS_PATH}${query}`).set(authHeader(token));
@@ -286,6 +290,88 @@ describe('POST /api/orders - límite máximo de ítems', () => {
 
     expect(response.status).toBe(400);
     expect(countAfter).toBe(countBefore);
+  });
+});
+
+describe('POST /api/orders - límites de longitud de dirección y notas', () => {
+  it('acepta una dirección de entrega con exactamente 200 caracteres', async () => {
+    const deliveryAddress = buildText(MAX_DELIVERY_ADDRESS_LENGTH);
+
+    const response = await createOrder(tokens.clientA, {
+      ...VALID_ORDER,
+      delivery_address: deliveryAddress,
+    });
+
+    expect(response.status).toBe(201);
+    expect(response.body.delivery_address).toHaveLength(MAX_DELIVERY_ADDRESS_LENGTH);
+  });
+
+  it('devuelve 400 cuando la dirección de entrega supera los 200 caracteres', async () => {
+    const response = await createOrder(tokens.clientA, {
+      ...VALID_ORDER,
+      delivery_address: buildText(MAX_DELIVERY_ADDRESS_LENGTH + 1),
+    });
+
+    expect(response.status).toBe(400);
+    expect(response.body).toHaveProperty('error');
+  });
+
+  it('valida la longitud de la dirección después de aplicar trim', async () => {
+    const response = await createOrder(tokens.clientA, {
+      ...VALID_ORDER,
+      delivery_address: `  ${buildText(MAX_DELIVERY_ADDRESS_LENGTH + 1)}  `,
+    });
+
+    expect(response.status).toBe(400);
+    expect(response.body).toHaveProperty('error');
+  });
+
+  it('acepta notas con exactamente 500 caracteres', async () => {
+    const notes = buildText(MAX_NOTES_LENGTH);
+
+    const response = await createOrder(tokens.clientA, { ...VALID_ORDER, notes });
+
+    expect(response.status).toBe(201);
+    expect(response.body.notes).toHaveLength(MAX_NOTES_LENGTH);
+  });
+
+  it('devuelve 400 cuando las notas superan los 500 caracteres', async () => {
+    const response = await createOrder(tokens.clientA, {
+      ...VALID_ORDER,
+      notes: buildText(MAX_NOTES_LENGTH + 1),
+    });
+
+    expect(response.status).toBe(400);
+    expect(response.body).toHaveProperty('error');
+  });
+
+  it('valida la longitud de las notas después de aplicar trim', async () => {
+    const response = await createOrder(tokens.clientA, {
+      ...VALID_ORDER,
+      notes: `  ${buildText(MAX_NOTES_LENGTH + 1)}  `,
+    });
+
+    expect(response.status).toBe(400);
+    expect(response.body).toHaveProperty('error');
+  });
+
+  it('persiste notes como null cuando no se envían', async () => {
+    const { notes, ...withoutNotes } = VALID_ORDER;
+
+    const response = await createOrder(tokens.clientA, withoutNotes);
+
+    expect(response.status).toBe(201);
+    expect(response.body.notes).toBeNull();
+  });
+
+  it('persiste notes como null cuando solo se envían espacios', async () => {
+    const response = await createOrder(tokens.clientA, {
+      ...VALID_ORDER,
+      notes: '   ',
+    });
+
+    expect(response.status).toBe(201);
+    expect(response.body.notes).toBeNull();
   });
 });
 
