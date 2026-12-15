@@ -1,0 +1,43 @@
+services:
+  backend:
+    build:
+      context: ./backend
+    image: delivery-app-backend:${IMAGE_TAG:-local}
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      DB_PATH: /app/data/delivery.db
+      JWT_SECRET: "${JWT_SECRET:?JWT_SECRET es obligatorio (32+ caracteres)}"
+      CORS_ORIGIN: "${CORS_ORIGIN:?CORS_ORIGIN es obligatorio}"
+      AUTH_RATE_LIMIT_WINDOW_MS: "${AUTH_RATE_LIMIT_WINDOW_MS:-900000}"
+      AUTH_RATE_LIMIT_MAX: "${AUTH_RATE_LIMIT_MAX:-10}"
+    volumes:
+      - delivery_data:/app/data
+    expose:
+      - "3000"
+    restart: unless-stopped
+    init: true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  frontend:
+    build:
+      context: ./frontend
+    image: delivery-app-frontend:${IMAGE_TAG:-local}
+    ports:
+      - "${FRONTEND_PORT:-8080}:8080"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  delivery_data:

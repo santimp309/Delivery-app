@@ -32,6 +32,8 @@ function buildCorsOptions() {
 export function createApp({ authRateLimiter = createAuthRateLimiter() } = {}) {
   const app = express();
 
+  app.set('trust proxy', 1);
+
   app.use(helmet());
   app.use(cors(buildCorsOptions()));
   app.use(express.json({ limit: JSON_BODY_LIMIT }));
