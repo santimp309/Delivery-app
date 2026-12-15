@@ -5,6 +5,7 @@ import * as userModel from '../models/userModel.js';
 const BCRYPT_SALT_ROUNDS = 10;
 const MIN_PASSWORD_LENGTH = 8;
 const TOKEN_EXPIRATION = '1d';
+const JWT_ALGORITHM = 'HS256';
 const DEFAULT_ROLE = 'client';
 const VALID_ROLES = new Set(['client', 'operator']);
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -71,6 +72,7 @@ function toPublicUser(user) {
 function signToken(user) {
   return jwt.sign({ id: user.id, role: user.role }, getJwtSecret(), {
     expiresIn: TOKEN_EXPIRATION,
+    algorithm: JWT_ALGORITHM,
   });
 }
 
@@ -82,7 +84,7 @@ export function verifyToken(token) {
   const secret = getJwtSecret();
 
   try {
-    return jwt.verify(token, secret);
+    return jwt.verify(token, secret, { algorithms: [JWT_ALGORITHM] });
   } catch {
     throw new AuthError(ERROR_MESSAGES.invalidToken, HTTP_STATUS.unauthorized);
   }

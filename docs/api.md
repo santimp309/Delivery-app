@@ -21,6 +21,8 @@ Códigos HTTP utilizados:
 - `403 Forbidden`: Rol insuficiente o intento de acceso a un recurso ajeno.
 - `404 Not Found`: Recurso inexistente.
 - `409 Conflict`: El correo electrónico ya está registrado.
+- `413 Payload Too Large`: El cuerpo de la solicitud excede el tamaño máximo permitido.
+- `429 Too Many Requests`: Demasiadas solicitudes a `/api/auth/*`; reintentar más tarde.
 
 ---
 
