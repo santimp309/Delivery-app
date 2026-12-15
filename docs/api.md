@@ -120,7 +120,7 @@ Códigos HTTP utilizados:
       "updated_at": "2026-12-14T15:00:00.000Z"
     }
 
-- **Errores**: `400` (sin ítems, cantidades/precios inválidos o dirección vacía), `401`, `403` (si intenta crear un `operator`).
+- **Errores**: `400` (sin ítems, más de 20 ítems, cantidades/precios inválidos o dirección vacía), `401`, `403` (si intenta crear un `operator`).
 
 ### `GET /api/orders`
 - **Acceso**: `client` y `operator`.

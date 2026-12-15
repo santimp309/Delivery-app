@@ -20,7 +20,7 @@ Aplicación web para gestionar pedidos de delivery entre clientes que solicitan 
 - **Pedido (`orders`)**: `id`, `user_id`, `delivery_address`, `items` (lista JSON con `name`, `quantity`, `unit_price`), `total_amount`, `notes`, `status`, `created_at`, `updated_at`.
 
 ## 4. Reglas de Negocio
-1. Todo pedido debe incluir una dirección de entrega no vacía y al menos **1 ítem** válido (`quantity >= 1`, `unit_price > 0`).
+1. Todo pedido debe incluir una dirección de entrega no vacía y entre **1 y 20 ítems** válidos (`quantity >= 1`, `unit_price > 0`). Un pedido con más de 20 ítems se rechaza (`400 Bad Request`) y no se persiste.
 2. El `total_amount` se calcula en el backend a partir de los ítems (nunca se confía en un total enviado por el cliente) y debe ser mayor a `0`.
 3. Todo pedido nuevo se crea obligatoriamente con estado inicial `pending`.
 4. Un `client` nunca puede ver ni modificar pedidos pertenecientes a otro usuario (control anti-IDOR).

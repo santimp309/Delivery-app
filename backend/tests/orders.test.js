@@ -37,6 +37,7 @@ const VALID_ORDER = {
 const EXPECTED_TOTAL = 85;
 const ORDERS_PATH = '/api/orders';
 const NON_EXISTENT_ID = 999999;
+const MAX_ITEMS_PER_ORDER = 20;
 
 const tokens = {};
 const userIds = {};
@@ -47,6 +48,13 @@ const registerUser = (payload) => request(app).post('/api/auth/register').send(p
 
 const createOrder = (token, payload = VALID_ORDER) =>
   request(app).post(ORDERS_PATH).set(authHeader(token)).send(payload);
+
+const buildItems = (count) =>
+  Array.from({ length: count }, (_, index) => ({
+    name: `Ítem ${index + 1}`,
+    quantity: 1,
+    unit_price: 10,
+  }));
 
 const listOrders = (token, query = '') =>
   request(app).get(`${ORDERS_PATH}${query}`).set(authHeader(token));
@@ -242,6 +250,42 @@ describe('POST /api/orders', () => {
 
       expect(response.status).toBe(400);
     }
+  });
+});
+
+describe('POST /api/orders - límite máximo de ítems', () => {
+  it('acepta un pedido con exactamente 20 ítems', async () => {
+    const response = await createOrder(tokens.clientA, {
+      ...VALID_ORDER,
+      items: buildItems(MAX_ITEMS_PER_ORDER),
+    });
+
+    expect(response.status).toBe(201);
+    expect(response.body.items).toHaveLength(MAX_ITEMS_PER_ORDER);
+  });
+
+  it('devuelve 400 cuando el pedido supera los 20 ítems', async () => {
+    const response = await createOrder(tokens.clientA, {
+      ...VALID_ORDER,
+      items: buildItems(MAX_ITEMS_PER_ORDER + 1),
+    });
+
+    expect(response.status).toBe(400);
+    expect(response.body).toHaveProperty('error');
+  });
+
+  it('no persiste el pedido rechazado por superar el límite de ítems', async () => {
+    const countBefore = db.prepare('SELECT COUNT(*) AS total FROM orders').get().total;
+
+    const response = await createOrder(tokens.clientA, {
+      ...VALID_ORDER,
+      items: buildItems(MAX_ITEMS_PER_ORDER + 1),
+    });
+
+    const countAfter = db.prepare('SELECT COUNT(*) AS total FROM orders').get().total;
+
+    expect(response.status).toBe(400);
+    expect(countAfter).toBe(countBefore);
   });
 });
 

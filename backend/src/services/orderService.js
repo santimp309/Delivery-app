@@ -12,6 +12,7 @@ export const ORDER_STATUS = Object.freeze({
 const VALID_STATUSES = new Set(Object.values(ORDER_STATUS));
 const CENTS_PER_UNIT = 100;
 const MIN_ITEM_QUANTITY = 1;
+const MAX_ITEMS_PER_ORDER = 20;
 const EMPTY_TARGETS = new Set();
 
 const TRANSITIONS = Object.freeze({
@@ -52,6 +53,7 @@ const ERROR_MESSAGES = {
   invalidTransition: 'Transición de estado no permitida',
   emptyAddress: 'La dirección de entrega es obligatoria',
   invalidItems: 'El pedido debe incluir al menos un ítem',
+  tooManyItems: `El pedido no puede superar los ${MAX_ITEMS_PER_ORDER} ítems`,
   invalidItemName: 'Cada ítem debe tener un nombre válido',
   invalidItemQuantity: `La cantidad de cada ítem debe ser un entero mayor o igual a ${MIN_ITEM_QUANTITY}`,
   invalidItemPrice: 'El precio unitario de cada ítem debe ser mayor a 0',
@@ -130,10 +132,18 @@ function normalizeNotes(notes) {
   return trimmedNotes === '' ? null : trimmedNotes;
 }
 
+function assertItemsWithinLimit(items) {
+  if (items.length > MAX_ITEMS_PER_ORDER) {
+    throw new OrderError(ERROR_MESSAGES.tooManyItems, HTTP_STATUS.badRequest);
+  }
+}
+
 function normalizeItems(items) {
   if (!Array.isArray(items) || items.length === 0) {
     throw new OrderError(ERROR_MESSAGES.invalidItems, HTTP_STATUS.badRequest);
   }
+
+  assertItemsWithinLimit(items);
 
   return items.map((item) => {
     const isObject = typeof item === 'object' && item !== null;
