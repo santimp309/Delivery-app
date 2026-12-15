@@ -66,7 +66,34 @@ Durante el desarrollo se detectaron dos fricciones recurrentes con el agente y l
 
 ---
 
-## 3. Conclusiones y aprendizajes clave
+## 3. Parte 2
+
+### Paso 2.1 — TDD y QA
+* **Comando `/tdd`:** se creó `.opencode/commands/tdd.md` para guiar al agente en el ciclo **Red → Green → Refactor** (primero un test que falla, luego el código mínimo que lo hace pasar y por último la limpieza sin romper la suite).
+* **Reglas de negocio:** se agregaron validaciones sobre los pedidos (límite de ítems por pedido y longitudes máximas de campos), cubiertas con tests antes de su implementación.
+* **Documentación:** se consolidó la estrategia de pruebas en `docs/qa-plan.md` (pirámide de pruebas, inventario de suites de backend y frontend y criterios de humo).
+
+### Paso 2.2 — Seguridad y Hardening
+* **Modelo de amenazas:** auditoría de **8 amenazas** documentada en `docs/security-plan.md`, con escala de severidad y mitigaciones por cada una.
+* **Endurecimiento del backend:**
+  - `helmet` para cabeceras de seguridad.
+  - CORS restringido a los orígenes configurados en `CORS_ORIGIN`.
+  - Límite de tamaño de payload en JSON.
+  - `express-rate-limit` sobre las rutas de autenticación.
+  - Validación de arranque de `JWT_SECRET` con longitud **≥ 32 caracteres**.
+* **Verificación:** se agregó la suite `backend/tests/security.test.js` para cubrir estos controles.
+
+### Paso 2.3 — Docker y CI/CD
+* **Imágenes multi-etapa:** Dockerfiles para backend y frontend. En el backend, `better-sqlite3` se compila en la etapa `deps` (con `python3`, `make` y `g++`) y solo `node_modules` de producción pasa a la etapa final.
+* **Usuario no-root:** el backend corre como `node` y el frontend como `nginx` sobre `nginx:alpine`.
+* **Orquestación:** `docker-compose.yml` con healthchecks, volumen persistente `delivery_data` y variables inyectadas desde `.env`.
+* **Operaciones:** `docs/operaciones.md` con topología, variables, despliegue, respaldos y runbook.
+* **CI/CD:** workflow de GitHub Actions (`.github/workflows/ci.yml`) con los jobs `backend-tests`, `frontend-tests`, `security-gate` y `docker-build`.
+* **Ajuste de dependencias:** se actualizó `vitest` para eliminar hallazgos de seguridad y que el `security-gate` (`npm audit --audit-level=high`) pase en verde.
+
+---
+
+## 4. Conclusiones y aprendizajes clave
 
 1. **Planificar antes de construir evita retrabajo:** Revisar el diseño en modo `Plan` permitió detectar a tiempo inconsistencias de contrato (`400` vs `409`), versiones incompatibles de Vite/Vitest y detalles de Windows antes de escribir una sola línea de código.
 2. **Prompts acotados y tandas cortas:** Dividir implementaciones grandes y delegar los comandos de terminal al desarrollador redujo timeouts, ahorró cuota de API y mantuvo el control sobre cada verificación.
