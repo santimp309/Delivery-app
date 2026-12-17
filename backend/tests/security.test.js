@@ -519,3 +519,70 @@ describe('Rate limiting en /api/auth', () => {
     expect(blockedResponse.headers['ratelimit']).toBeDefined();
   });
 });
+
+describe('SE-03 Texto de entrega', () => {
+  it.each([
+    ['delivery_address', '<img src=x onerror="alert(1)">'],
+    ['notes', '<SvG/onload="alert(1)">'],
+    ['delivery_address', 'Entrada\u0000sur'],
+    ['notes', 'Piso\u001b2'],
+    ['delivery_address', ['Calle 1']],
+    ['notes', { texto: 'Timbre' }],
+    ['delivery_address', 123],
+    ['notes', false],
+  ])('rechaza %s inválido (%j) sin reflejarlo ni guardar filas', async (field, value) => {
+    const response = await createOrder(tokens.clientA, { ...VALID_ORDER, [field]: value });
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({ error: expect.any(String) });
+    expect(response.body.error).not.toContain(String(value));
+    expect(db.prepare('SELECT COUNT(*) AS n FROM orders').get().n).toBe(0);
+  });
+
+  it('acepta notas nulas y conserva apóstrofes, acentos y comparaciones', async () => {
+    const address = "Pasaje O'Hara, portón < 10 & piso > 1";
+    const response = await createOrder(tokens.clientA, {
+      ...VALID_ORDER, delivery_address: address, notes: null,
+    }).expect(201);
+    expect(response.body).toMatchObject({ delivery_address: address, notes: null });
+  });
+
+  it('conserva saltos de línea y tabulaciones interiores en notas', async () => {
+    const notes = 'Piso 2\nTimbre\tB';
+    const response = await createOrder(tokens.clientA, { ...VALID_ORDER, notes }).expect(201);
+    expect(response.body.notes).toBe(notes);
+  });
+});
+
+describe('Regresiones de autenticación y permisos', () => {
+  it('rechaza un JWT de más de 15 minutos aunque exp siga vigente', async () => {
+    const now = Math.floor(Date.now() / 1000);
+    const token = jwt.sign({
+      id: userIds.clientA, role: 'client', iat: now - 16 * 60, exp: now + 60,
+    }, SECURITY_TEST_SECRET, { algorithm: 'HS256' });
+    await request(app).get(ORDERS_PATH).set(authHeader(token)).expect(401);
+  });
+
+  it('conserva el estado tras denegar modificaciones por propiedad y rol', async () => {
+    const { body: order } = await createOrder(tokens.clientA).expect(201);
+    const path = `${ORDERS_PATH}/${order.id}`;
+    for (const [token, status] of [[tokens.clientB, 'cancelled'], [tokens.clientA, 'confirmed']]) {
+      await request(app).patch(path + '/status').set(authHeader(token)).send({ status }).expect(403);
+      const response = await request(app).get(path).set(authHeader(tokens.clientA)).expect(200);
+      expect(response.body.status).toBe('pending');
+    }
+  });
+
+  it('aplica Helmet también a errores 401', async () => {
+    const response = await request(app).get(ORDERS_PATH).expect(401);
+    expect(response.headers['x-powered-by']).toBeUndefined();
+    expect(response.headers['x-content-type-options']).toBe('nosniff');
+    expect(response.headers['content-security-policy']).toBeDefined();
+  });
+
+  it('comparte la cuota de autenticación entre login y registro', async () => {
+    const authRateLimiter = createAuthRateLimiter({ limit: 1, windowMs: RATE_LIMIT_WINDOW_MS });
+    const target = createApp({ authRateLimiter });
+    await loginUser({}, target).expect(400);
+    await request(target).post(REGISTER_PATH).send({}).expect(429);
+  });
+});
