@@ -84,7 +84,7 @@ El backend ejecuta migraciones idempotentes al arrancar. Su healthcheck consulta
 
 ## Publicación y despliegue GHCR
 
-[CI](../.github/workflows/ci.yml) exige pruebas de backend, frontend, build, humo y Security Gate. Para PR hacia main se construye y valida el stack sin publicar. En push a main, [Docker](../.github/workflows/docker.yml) publica SHA completo y `latest`. Una etiqueta `vMAJOR.MINOR.PATCH` de un commit alcanzable desde main genera SHA y versión. Los tags que empiezan por `v` se vuelven a verificar y un formato inválido falla. El token de GitHub obtiene escritura de paquetes solo en el job de publicación. No se despliega automáticamente sobre un servidor.
+[CI](../.github/workflows/ci.yml) exige pruebas de backend, frontend, build, humo y Security Gate. Para PR hacia main se construye y valida el stack sin publicar. Si pasa, CI llama al [ensayo aislado](evidencias/rollback/README.md) en otro runner. El workflow también permite ejecución manual desde la rama predeterminada. En push a main, [Docker](../.github/workflows/docker.yml) publica SHA completo y `latest`. Una etiqueta `vMAJOR.MINOR.PATCH` de un commit alcanzable desde main genera SHA y versión. Los tags que empiezan por `v` se vuelven a verificar y un formato inválido falla. El token de GitHub obtiene escritura de paquetes solo en el job de publicación. No se despliega automáticamente sobre un servidor.
 
 Las imágenes previstas del origen actual son `ghcr.io/santimp309/delivery-app-backend` y `ghcr.io/santimp309/delivery-app-frontend`. Verificar que ambas existen para la misma versión en [GitHub Actions](https://github.com/santimp309/delivery-app/actions) y GHCR. Si son privadas usar `docker login ghcr.io` con permiso de lectura de paquetes. Los tags siguientes son ejemplos de operación. Su publicación está pendiente.
 
@@ -123,23 +123,27 @@ mkdir -p backups
 delivery_prod exec -T backend npm run backup
 delivery_prod exec -T backend ls -lt /app/data/backups/
 read -rp 'Nombre del respaldo recién creado, con extensión .db: ' snapshot
+[[ "$snapshot" =~ ^delivery-[0-9TZ-]+\.db$ ]] || exit 1
 delivery_prod cp "backend:/app/data/backups/$snapshot" "./backups/$snapshot"
+test -s "./backups/$snapshot" || exit 1
+sha256sum "./backups/$snapshot"
 ```
 
 Para restaurar, bloquear escrituras, comprobar la copia y su compatibilidad con el esquema. Conservar previamente una copia del estado actual. Con los contenedores creados y el respaldo seleccionado en `snapshot`, ejecutar cada paso solo si el anterior tuvo éxito.
 
 ```bash
-test -s "./backups/$snapshot"
-delivery_prod stop frontend backend
-delivery_prod cp "./backups/$snapshot" backend:/app/data/restore.db
-delivery_prod run --rm --no-deps -u root --entrypoint sh backend -ec '
+[[ "$snapshot" =~ ^delivery-[0-9TZ-]+\.db$ ]] || exit 1
+test -s "./backups/$snapshot" || exit 1
+delivery_prod stop frontend backend || exit 1
+delivery_prod run --rm -T --no-deps -u root --entrypoint sh backend -ec '
   cd /app/data
+  cat > restore.db
   test -s restore.db
   node -e "const D=require(\"better-sqlite3\");const db=new D(\"restore.db\",{readonly:true});if(db.pragma(\"integrity_check\",{simple:true})!==\"ok\")process.exit(1)"
   chown node:node restore.db
   rm -f delivery.db-wal delivery.db-shm
   mv restore.db delivery.db
-'
+' < "./backups/$snapshot" || exit 1
 delivery_prod up -d --no-build --force-recreate --wait --wait-timeout 150
 ```
 
@@ -147,19 +151,31 @@ Repetir el humo, verificar un registro previo y anotar qué escrituras podrían 
 
 ## Rollback de versión
 
-Ejemplo de incidente de `v1.1.0` a `v1.0.0`. Antes de desplegar una nueva versión, conservar los dos digests estables, tomar el respaldo y registrar un pedido de control en el entorno de ensayo. Ante 503 o fallos de negocio, detener el tráfico de escritura, guardar diagnósticos sin secretos y verificar compatibilidad de la base con la versión previa.
+Escenario de incidente de `v1.1.0` a `v1.0.0`. Para la práctica usar únicamente [la simulación con imágenes locales](evidencias/rollback/README.md). No etiquetar la variante con fallo en GHCR. Los comandos siguientes son para una instalación con ambas versiones ya publicadas y verificadas. Antes de desplegar una nueva versión, conservar los dos digests estables, tomar el respaldo y registrar un pedido de control en el entorno de ensayo. Ante 503 o fallos de negocio, detener el tráfico de escritura, guardar diagnósticos sin secretos y verificar compatibilidad de la base con la versión previa.
 
 ```bash
+# En la misma sesión Bash, con delivery_prod y BASE_URL ya definidos
 delivery_prod ps
-delivery_prod logs --tail=80 backend
+delivery_prod images
 export IMAGE_TAG=v1.0.0
-delivery_prod pull
-delivery_prod up -d --no-build --force-recreate --wait --wait-timeout 150
-curl -fsS "$BASE_URL/health"
-delivery_prod ps
+delivery_prod config --quiet || exit 1
+delivery_prod pull || exit 1
+while read -r image; do
+  docker image inspect --format '{{json .RepoDigests}}' "$image"
+done < <(delivery_prod config --images)
 ```
 
-Repetir los smoke tests, iniciar sesión y comprobar el pedido de control. Si el esquema es incompatible, restaurar primero el respaldo correspondiente con ambos servicios detenidos. Mantener el tag estable en `.env`. Registrar incidente, hora, digests, evidencia de datos y resolución mediante PR. El [ensayo aislado](evidencias/rollback/README.md) usa imágenes locales y no necesita GHCR. Sigue pendiente de ejecución.
+Comparar ambos digests con el registro aprobado para `v1.0.0`. Detenerse si difieren. Si el esquema es incompatible, seguir la restauración anterior con la copia previa a la actualización **antes** de levantar la versión anterior. Con esquema compatible, mantener el volumen y ejecutar lo siguiente.
+
+```bash
+delivery_prod up -d --no-build --force-recreate --wait --wait-timeout 150 || exit 1
+delivery_prod ps
+curl -fsSI "$BASE_URL/"
+curl -fsS -w '\nHTTP %{http_code}\n' "$BASE_URL/health"
+curl -fsS -w '\nHTTP %{http_code}\n' "$BASE_URL/api/health"
+```
+
+Antes de reabrir escrituras, exigir ambos contenedores saludables, portada y salud con 200, login nuevo y el mismo ID, importe y estado del pedido de control. Ante un fallo mantener la ventana de mantenimiento y conservar el volumen para diagnóstico. Mantener el tag estable en `.env`. Registrar incidente, hora, digests, evidencia de datos y resolución mediante PR. El [ensayo aislado](evidencias/rollback/README.md) usa imágenes locales y no necesita GHCR. Su ejecución en Docker sigue pendiente. Véase el [procedimiento del taller](evidencias/taller/README.md).
 
 ## Diagnóstico
 
