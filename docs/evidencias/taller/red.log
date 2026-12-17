@@ -1,0 +1,44 @@
+[backend] NO_COLOR=1 npm test -- tests/security.test.js
+> delivery-app-backend@1.0.0 test
+> vitest run tests/security.test.js
+
+
+ RUN  v5.1.2 <repo>/backend
+
+ ❯ tests/security.test.js (54 tests | 4 failed) 1590ms
+   ❯ SE-03 Texto de entrega (10)
+     × rechaza delivery_address inválido ("<img src=x onerror=\"alert(1)\">") sin reflejarlo ni guardar filas 16ms
+     × rechaza notes inválido ("<SvG/onload=\"alert(1)\">") sin reflejarlo ni guardar filas 9ms
+     × rechaza delivery_address inválido ("Entrada\u0000sur") sin reflejarlo ni guardar filas 10ms
+     × rechaza notes inválido ("Piso\u001b2") sin reflejarlo ni guardar filas 7ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/security.test.js > SE-03 Texto de entrega > rechaza delivery_address inválido ("<img src=x onerror=\"alert(1)\">") sin reflejarlo ni guardar filas
+ FAIL  tests/security.test.js > SE-03 Texto de entrega > rechaza notes inválido ("<SvG/onload=\"alert(1)\">") sin reflejarlo ni guardar filas
+ FAIL  tests/security.test.js > SE-03 Texto de entrega > rechaza delivery_address inválido ("Entrada\u0000sur") sin reflejarlo ni guardar filas
+ FAIL  tests/security.test.js > SE-03 Texto de entrega > rechaza notes inválido ("Piso\u001b2") sin reflejarlo ni guardar filas
+AssertionError: expected 201 to be 400 // Object.is equality
+
+- Expected
++ Received
+
+- 400
++ 201
+
+ ❯ tests/security.test.js:535:29
+    533|   ])('rechaza %s inválido (%j) sin reflejarlo ni guardar filas', async…
+    534|     const response = await createOrder(tokens.clientA, { ...VALID_ORDE…
+    535|     expect(response.status).toBe(400);
+       |                             ^
+    536|     expect(response.body).toEqual({ error: expect.any(String) });
+    537|     expect(response.body.error).not.toContain(String(value));
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  4 failed | 50 passed (54)
+   Start at  17:23:40
+   Duration  3.18s (tests 58%, import 23%, transform 18%, worker 1%)
+Salida 1

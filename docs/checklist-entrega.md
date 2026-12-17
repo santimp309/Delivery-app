@@ -1,4 +1,15 @@
-# Matriz de trazabilidad de la guía
+# Taller de Seguridad y CI/CD
+
+| Criterio | Implementación y evidencia | Pendiente |
+|---|---|---|
+| Prompting y contexto · 25% | [Plan aprobado y decisiones con Codex](prompts-log.md#8-taller-de-seguridad-y-cicd--17-de-diciembre-de-2026), [auditoría](../.opencode/commands/audit-sec.md), [guardrails](../AGENTS.md) | Revisión del diff final por el equipo |
+| Seguridad y hardening · 35% | [13 amenazas](security-plan.md), [54 casos de seguridad](evidencias/taller/green.log), [215 pruebas y humo](evidencias/taller/verificacion.log) | Verificar proxy y cuota con tráfico real de prueba |
+| CI/CD · 25% | [CI](../.github/workflows/ci.yml), [selector GHCR](../.github/workflows/docker.yml), [RED y GREEN locales](evidencias/taller/README.md) | Dos runs del PR, protección efectiva si se configura, versión y digests |
+| Operaciones y rollback · 15% | [Runbook](operaciones.md), [ensayo automatizado](evidencias/rollback/README.md), copia SQLite verificada en local | Estado healthy, persistencia, reversión y restauración en Actions |
+
+Los porcentajes son ponderaciones. La tabla siguiente conserva la evaluación histórica de la guía previa.
+
+## Matriz de trazabilidad de la guía anterior
 
 Se contrastó la **Guía del Estudiante — Taller de Desarrollo de Software Asistido por IA con OpenCode**, disponible localmente en DOCX. Las tres partes y los cuatro pesos proceden de esa guía. Los pesos se refieren a criterios completos. No se suman por fila ni representan notas adjudicadas.
 

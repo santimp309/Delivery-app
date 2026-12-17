@@ -16,7 +16,7 @@ En unitarias usar `vi.mock` para la dependencia de la capa inferior y reiniciar 
 
 ## Inventario verificado
 
-Resultados de [instalación, suites, build y auditorías](evidencias/suites-build-audit.log) en Node 22.24.0, npm 10.9.9 y Vitest 5.1.2. **201 de 201 pruebas en 17 archivos**. El [detalle de backend](evidencias/backend-tests.log) y el [de frontend](evidencias/frontend-tests.log) se obtuvieron con `npm test -- --reporter=verbose`.
+Resultados de [instalación, suites, build y auditorías](evidencias/taller/verificacion.log) en Node 22.24.0, npm 10.9.9 y Vitest 5.1.2. **215 de 215 pruebas en 17 archivos**. Se conservaron las 201 pruebas de la [línea base](evidencias/verificacion-final.md). El [ciclo RED y GREEN](evidencias/taller/README.md) incorpora 14 casos de seguridad.
 
 | Archivo en backend/tests | Tipo y cobertura | Casos |
 |---|---|---:|
@@ -27,9 +27,9 @@ Resultados de [instalación, suites, build y auditorías](evidencias/suites-buil
 | [health.test.js](../backend/tests/health.test.js) | Consulta y fallo en ambas rutas | 4 |
 | [orderService.test.js](../backend/tests/orderService.test.js) | Total, normalización, permisos y secuencias sin SQLite | 9 |
 | [orders.test.js](../backend/tests/orders.test.js) | API completa, filtros, límites, propiedad y máquina de estados | 54 |
-| [security.test.js](../backend/tests/security.test.js) | SE-01/02/03, CORS, cabeceras, cuota, errores, secreto y payload | 40 |
+| [security.test.js](../backend/tests/security.test.js) | SE-01/02/03, CORS, cabeceras, cuota, errores, secreto, payload, texto plano, edad y permisos sin escrituras | 54 |
 | [textValidators.test.js](../backend/tests/textValidators.test.js) | Etiquetas script y texto permitido | 6 |
-| **Backend** | **9 archivos** | **152** |
+| **Backend** | **9 archivos** | **166** |
 
 | Archivo en frontend/tests | Tipo y cobertura | Casos |
 |---|---|---:|
@@ -59,7 +59,7 @@ git diff --check
 1. Aplicar [`/tdd`](../.opencode/commands/tdd.md) a una regla verificable. Comprobar un fallo por el requisito, implementar el mínimo y refactorizar sin cambiar la prueba. Ver [salidas del ciclo de salud](evidencias/tdd/README.md). La bitácora anterior vincula los límites de negocio con `8591495` y `cdb2305`.
 2. Cubrir flujo normal, bordes y rechazo sin efectos. Exigir que el cliente ajeno no pueda leer ni cambiar datos y que el operador siga operando. Actualizar contrato, dominio, pruebas y bitácora en conjunto.
 3. Aceptar localmente con suites completas, build, humo y controles de seguridad correctos. Revisar el diff con el equipo. En CI deben pasar los dos jobs de pruebas, el Security Gate y el job Docker aplicable al evento. Un hallazgo alto/crítico de npm, un secreto o un archivo prohibido debe bloquear la entrega. Un PR nunca publica.
-4. Tras desplegar verificar imágenes, salud, persistencia y [rollback](operaciones.md). La última ejecución local tuvo 152/152, 49/49, Vite 6.4.6 con 46 módulos y 0 vulnerabilidades reportadas por paquete. La ejecución remota está pendiente.
+4. Tras desplegar verificar imágenes, salud, persistencia y [rollback](operaciones.md). La última ejecución local tuvo 166/166, 49/49, Vite 6.4.6 con 46 módulos y 0 vulnerabilidades reportadas por paquete. La ejecución remota está pendiente.
 
 ## Test Log o Bitácora de Defectos
 
@@ -78,6 +78,7 @@ Las entradas históricas se apoyan en [la bitácora original](prompts-log.md). L
 | D09 | Sesión | Datos tras 401 o cambio de cuenta | Alta | Vencer JWT con panel abierto | Reinicio y redirección | session.test.js | Corregido | [Vue](evidencias/frontend-tests.log) |
 | D10 | Entorno QA | Semilla superó 5 s con ambos paquetes simultáneos | Media | Lanzar las dos suites en paralelo bajo carga | Ejecutar paquetes en secuencia localmente | db.test.js sin cambiar timeout | Repetición aprobada, riesgo de carga | [Extracto](evidencias/timeout-paralelo.log) |
 | D11 | Dependencias | Alertas moderadas transitivas de glob y minimatch | Media | Auditar el lock inicial | Actualizar Vue Test Utils y fijar overrides acotados | npm ci, test, build y audit | Corregido | [Resultado](evidencias/suites-build-audit.log) |
+| D12 | Texto de entrega | Marcado HTML y controles no admitidos aceptados con 201 | Media | Enviar los cuatro casos de SE-03 en la base previa | Validación de texto plano en dirección y notas | security.test.js:523–554 | Corregido localmente | [RED](evidencias/taller/red.log) y [GREEN](evidencias/taller/green.log) |
 
 ## Limitaciones
 

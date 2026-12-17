@@ -2,7 +2,7 @@
 
 Aplicación de pedidos de entrega con clientes y operadores. Vue 3, Vite, Pinia, Vue Router y fetch consumen la API de Express con SQLite. El cliente se registra, crea pedidos y puede cancelar los pendientes propios. Los operadores se aprovisionan localmente.
 
-**[Auditoría final](AUDITORIA_FINAL.md) · [Checklist de la guía](docs/checklist-entrega.md) · [Verificación local](docs/evidencias/verificacion-final.md)**
+**[Auditoría inicial](AUDITORIA_FINAL.md) · [Checklist de la guía](docs/checklist-entrega.md) · [Línea base](docs/evidencias/verificacion-final.md) · [Taller de seguridad](docs/evidencias/taller/README.md)**
 
 ## Inicio rápido
 
@@ -29,7 +29,7 @@ En otra terminal desde la raíz, ejecutar `cd frontend && npm ci && npm run dev`
 node scripts/smoke-local.mjs
 ```
 
-La última [ejecución limpia](docs/evidencias/suites-build-audit.log) pasó 152 pruebas de backend y 49 de frontend, el build y las auditorías de dependencias. El [humo local](docs/evidencias/smoke-local.log) usa una base desechable. La publicación GHCR, el ensayo con Docker y el intercambio real están pendientes.
+La [ejecución del taller](docs/evidencias/taller/verificacion.log) pasó 166 pruebas de backend y 49 de frontend, el build, el humo local y las auditorías de dependencias. Consulta [RED, GREEN y pasos pendientes en GitHub](docs/evidencias/taller/README.md). La publicación GHCR, el ensayo con Docker y el intercambio real están pendientes.
 
 | Área | Documentos y pruebas |
 |---|---|

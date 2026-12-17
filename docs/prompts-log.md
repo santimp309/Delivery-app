@@ -222,3 +222,13 @@ Se utilizó **Codex**. Las secciones históricas conservan su atribución. Los b
 - [VERIFICACIÓN] Comparar el código con los casos SE-01 a SE-03 y salud. Revisar permisos de CI y requisitos del ensayo de recuperación.
 
 **Plan y revisión humana.** El responsable aprobó los módulos A a E después de la planificación. Luego se ejecutó `git fetch origin --no-tags --quiet` con éxito. La referencia remota seguía en `e9f4326`, un commit detrás de la base local. Se abrió `test/security-gate-regression` desde esa base. Se descartaron reescribir salud, duplicar workflows, eliminar riesgos adicionales o debilitar controles para provocar un fallo. Se eligió probar primero una carencia real de validación.
+
+**Implementación y verificación por módulo.** Cada fila resume una tarea acotada del plan aprobado. Los commits permiten contrastar los cambios y los [registros del taller](evidencias/taller/README.md) documentan los resultados.
+
+| Módulo | Decisión y restricción | Comprobación |
+|---|---|---|
+| A · Contexto | Reutilizar el prompt, distinguir riesgo residual de hallazgo y documentar el asistente | `b5ea573`, revisión en solo lectura sobre `0e4a1e7` y consulta a la API pública de GitHub |
+| B · Seguridad | Escribir primero las regresiones. Aplicar texto plano solo a dirección y notas. Conservar `null`, límites, escape Vue y códigos | `171a897` RED con cuatro fallos de validación. `2f82064` GREEN sin cambiar aserciones. Las 201 pruebas originales siguen presentes |
+| C · CI/CD | Reusar el workflow manual desde el PR después de Docker, con permisos de lectura. Mantener los tres requisitos de publicación | `d7d2b5f`, actionlint, comprobación del selector y prueba de índice aislado. El fallo de backend se distingue de un fallo del Security Gate y del bloqueo de merge |
+| D · Operaciones | Simular 503 únicamente en nginx en el proyecto efímero. Verificar la persistencia antes de restaurar una copia y recuperar un pedido cancelado | `2a3cf10`, sintaxis Bash, configuración Compose y recuperación real con SQLite local. Falta ejecutar el ensayo Docker en un runner |
+| E · QA | Repetir instalaciones limpias en serie y revisar el diff. No sustituir registros previos por resultados de esta sesión | 166 pruebas backend y 49 frontend, build y auditorías correctos. Envíos, PR, merge, etiquetas, imágenes y ejecuciones remotas pendientes |

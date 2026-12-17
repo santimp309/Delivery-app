@@ -1,5 +1,7 @@
 # Auditoría final de DeliveryApp
 
+> Registro de la entrega anterior. Para los resultados posteriores a `0e4a1e7`, consultar el [taller de seguridad](docs/evidencias/taller/README.md).
+
 **Resultado local** — 201 pruebas aprobadas de 201, build de Vue correcto y cero vulnerabilidades reportadas por `npm audit` en los dos paquetes. [Verificación y registros](docs/evidencias/verificacion-final.md) · [Matriz completa de la guía](docs/checklist-entrega.md).
 
 El trabajo se hizo con Codex sobre `main` en `e9f4326`. Se conservan historial, arquitectura por capas y diseño de la interfaz. El único commit nuevo es local y pertenece al ejercicio de mantenimiento. La entrega principal queda disponible para revisión humana antes del commit. No hay una calificación oficial ni evidencia de cumplimiento integral del reto externo.
