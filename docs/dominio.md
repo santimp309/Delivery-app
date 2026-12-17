@@ -1,63 +1,55 @@
-# Dominio del Proyecto — DeliveryApp
+# Dominio de DeliveryApp
 
-## 1. Descripción General
-Aplicación web para gestionar pedidos de delivery entre clientes que solicitan envíos y operadores que aprueban, despachan y completan las entregas.
+Un pedido vincula una entrega con la cuenta que la solicita. La API es la autoridad sobre identidad, propiedad, importes y estados. Consulta [el contrato HTTP](api.md) y [las pruebas de pedidos](../backend/tests/orders.test.js).
 
-## 2. Actores y Roles
-- **cliente (`client`)**:
-  - Se registra e inicia sesión.
-  - Crea nuevos pedidos de delivery.
-  - Consulta únicamente sus propios pedidos y su detalle.
-  - Puede cancelar un pedido propio solo mientras esté en estado `pending`.
-- **operador (`operator`)**:
-  - Inicia sesión con credenciales de operador.
-  - Visualiza todos los pedidos del sistema y puede filtrarlos por estado.
-  - Confirma o rechaza pedidos en estado `pending`.
-  - Avanza pedidos confirmados a `on_the_way` y finalmente a `delivered`.
+## Participantes y acceso
 
-## 3. Entidades Principales
-- **Usuario (`users`)**: `id`, `name`, `email`, `password_hash`, `role` (`client` | `operator`), `created_at`.
-- **Pedido (`orders`)**: `id`, `user_id`, `delivery_address`, `items` (lista JSON con `name`, `quantity`, `unit_price`), `total_amount`, `notes`, `status`, `created_at`, `updated_at`.
+| Actor | Puede | Límites |
+|---|---|---|
+| Visitante | Consultar salud, registrarse como cliente e iniciar sesión | Sin acceso a pedidos |
+| Cliente (`client`) | Crear pedidos, listar y consultar los propios, filtrar por estado y cancelar antes de la confirmación | No puede actuar por otro cliente ni despachar |
+| Operador (`operator`) | Iniciar sesión, ver y filtrar todos los pedidos, consultar detalle y gestionar el despacho | No puede crear ni cancelar pedidos como cliente |
+| Administrador del servidor | Aprovisionar un operador con la CLI local | Sin rol HTTP adicional ni endpoint de alta privilegiada |
 
-## 4. Reglas de Negocio
-1. Todo pedido debe incluir una dirección de entrega no vacía (máximo **200 caracteres** tras eliminar espacios extremos) y entre **1 y 20 ítems** válidos (`quantity >= 1`, `unit_price > 0`). Las notas son opcionales (máximo **500 caracteres** tras eliminar espacios extremos; si faltan o quedan vacías se guardan como `null`). Un pedido con más de 20 ítems, o con dirección o notas que excedan su límite, se rechaza (`400 Bad Request`) y no se persiste.
-2. El `total_amount` se calcula en el backend a partir de los ítems (nunca se confía en un total enviado por el cliente) y debe ser mayor a `0`.
-3. Todo pedido nuevo se crea obligatoriamente con estado inicial `pending`.
-4. Un `client` nunca puede ver ni modificar pedidos pertenecientes a otro usuario (control anti-IDOR).
-5. Un `client` solo puede cambiar el estado de su pedido de `pending` a `cancelled`.
-6. Solo un `operator` puede realizar las transiciones:
-   - `pending` -> `confirmed`
-   - `pending` -> `rejected`
-   - `confirmed` -> `on_the_way`
-   - `on_the_way` -> `delivered`
-7. Los estados `delivered`, `rejected` y `cancelled` son finales: no admiten cambios posteriores.
-8. No se permiten transiciones hacia atrás ni saltos de estado (ej. `pending` -> `delivered`).
+El registro acepta `client` o ausencia de rol. Solicitar `operator` devuelve 403. Los operadores existentes conservan el acceso. La [semilla local](operaciones.md) requiere activación y contraseña externa. Las cuentas previamente creadas requieren revisión al migrar.
 
-## 5. Casos de Uso Principales
-### Flujo Normal (Ciclo completo de entrega)
-1. El `client` inicia sesión y crea un pedido con dirección e ítems.
-2. El sistema valida los datos, calcula el total y guarda el pedido en estado `pending`.
-3. El `operator` revisa los pedidos pendientes y cambia el estado a `confirmed`.
-4. Al despachar el pedido, el `operator` actualiza el estado a `on_the_way`.
-5. Al concretar la entrega, el `operator` marca el pedido como `delivered`.
+## Datos y reglas
 
-### Flujos Alternativos y Casos Borde
-- **Rechazo por operador**: Si el pedido no tiene cobertura o faltan productos, el `operator` pasa el pedido de `pending` a `rejected`.
-- **Cancelación por cliente**: Antes de que sea confirmado, el `client` dueño del pedido lo pasa de `pending` a `cancelled`.
-- **Cancelación tardía**: Si el `client` intenta cancelar un pedido que ya está `confirmed`, `on_the_way` o `delivered`, el sistema rechaza la operación (`400 Bad Request`).
-- **Acceso indebido**: Si un `client` intenta consultar o cancelar un pedido de otro usuario, o intenta marcar un pedido como `confirmed`, el sistema bloquea la acción (`403 Forbidden`).
-- **Datos inválidos**: Pedido sin ítems, cantidades negativas o dirección vacía se rechazan (`400 Bad Request`).
+- `users` guarda identificador, nombre, correo único normalizado en minúsculas, hash bcrypt, rol y hora de creación. No se publica el hash.
+- `orders` guarda identificador, `user_id` obligatorio, dirección, ítems JSON, total, notas, estado y dos horas UTC. La clave foránea elimina los pedidos al borrar su usuario en SQLite. No existe operación HTTP de borrado.
+- Al crear, el servidor toma el propietario del JWT, asigna `pending` e ignora el estado, usuario y total declarados por el navegador. Los precios unitarios proceden del formulario. No hay catálogo para cotejarlos.
+- La dirección es texto obligatorio de hasta 200 caracteres. Las notas opcionales admiten hasta 500 y se guardan como `null` cuando faltan, son nulas o quedan vacías. Los límites se aplican tras recortar extremos y usan la longitud de cadenas de JavaScript.
+- Dirección y notas son texto plano. Se rechazan etiquetas HTML y caracteres de control C0, DEL y C1, con excepción de tabulaciones y saltos de línea (LF y CR). Se mantienen acentos, apóstrofes y comparaciones como `piso < 10`.
+- Entre 1 y 20 ítems. Cada nombre es texto no vacío. Cantidad entera positiva segura y precio numérico finito positivo. Se suman los productos y se redondea el total con `Math.round(suma * 100) / 100`. Se rechaza un resultado nulo, desbordado o sin representación entera segura en centavos.
+- Se rechazan etiquetas `script` en dirección, notas, productos, nombre y correo de alta. La interfaz muestra texto escapado. El JSON admite hasta 10 KiB.
 
-## 6. Diagrama de Estados
+## Máquina de estados
 
-                      +--> rejected  (solo operator) [FINAL]
-                      |
-    pending ----------+--> cancelled (solo client dueño) [FINAL]
-                      |
-                      +--> confirmed (solo operator)
-                                |
-                                v
-                           on_the_way (solo operator)
-                                |
-                                v
-                           delivered  (solo operator) [FINAL]
+```mermaid
+stateDiagram-v2
+    [*] --> pending : client crea
+    pending --> cancelled : client propietario
+    pending --> rejected : operator
+    pending --> confirmed : operator
+    confirmed --> on_the_way : operator
+    on_the_way --> delivered : operator
+    cancelled --> [*]
+    rejected --> [*]
+    delivered --> [*]
+```
+
+| Origen | Destino | Quién decide |
+|---|---|---|
+| `pending` | `cancelled` | Cliente dueño |
+| `pending` | `confirmed` o `rejected` | Operador |
+| `confirmed` | `on_the_way` | Operador |
+| `on_the_way` | `delivered` | Operador |
+| `cancelled`, `rejected`, `delivered` | Ninguno | Estados finales |
+
+## Casos de uso
+
+1. El cliente inicia sesión, envía una dirección y dos productos. El sistema calcula el total y registra el pedido pendiente. El cliente ve el resumen y abre el detalle.
+2. El operador filtra por pendientes, confirma el pedido, marca la salida y finalmente la entrega. El cliente puede consultar cada actualización.
+3. Si falta cobertura, el operador rechaza el pedido pendiente. Si el cliente desiste antes de la confirmación, puede cancelarlo. Ambas decisiones son finales.
+4. Una cancelación tardía, repetir el estado o saltarse una etapa válida para el rol devuelve 400. Una acción exclusiva de otro rol devuelve 403. La propiedad se comprueba antes de validar el nuevo estado. Un pedido ajeno existente devuelve 403 y uno inexistente, 404.
+5. Un formulario inválido no crea un pedido. Si la sesión caduca, el usuario debe volver a identificarse. La interfaz borra la sesión y los pedidos en memoria.

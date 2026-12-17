@@ -1,0 +1,65 @@
+
+> delivery-app-frontend@0.0.0 test
+> vitest run --reporter=verbose
+
+
+ RUN  v5.1.2 /home/josu/Escritorio/delivery-app/frontend
+
+ ✓ tests/authStore.test.js > authStore > inicia sin sesión cuando localStorage está vacío 62ms
+ ✓ tests/authStore.test.js > authStore > login guarda la sesión en el estado y en localStorage 23ms
+ ✓ tests/authStore.test.js > authStore > login propaga el error del backend y no autentica 23ms
+ ✓ tests/authStore.test.js > authStore > register autentica al cliente y apunta a su panel 7ms
+ ✓ tests/authStore.test.js > authStore > login de un operador aprovisionado apunta a su panel 7ms
+ ✓ tests/authStore.test.js > authStore > restaura la sesión desde localStorage en un store nuevo 5ms
+ ✓ tests/authStore.test.js > authStore > ignora un usuario corrupto guardado en localStorage 4ms
+ ✓ tests/authStore.test.js > authStore > logout limpia el estado y localStorage 5ms
+ ✓ tests/orderStore.test.js > orderStore > inicia con el estado vacío 94ms
+ ✓ tests/orderStore.test.js > orderStore > fetchOrders sin filtro carga la lista 20ms
+ ✓ tests/orderStore.test.js > orderStore > fetchOrders con filtro lo guarda y lo envía al servicio 6ms
+ ✓ tests/orderStore.test.js > orderStore > fetchOrders guarda el error y conserva la lista previa 15ms
+ ✓ tests/orderStore.test.js > orderStore > fetchOrderDetail guarda el pedido seleccionado 6ms
+ ✓ tests/orderStore.test.js > orderStore > fetchOrderDetail no selecciona nada si falla 4ms
+ ✓ tests/orderStore.test.js > orderStore > createOrder envía el payload e inserta el pedido al inicio 6ms
+ ✓ tests/orderStore.test.js > orderStore > createOrder no inserta el pedido si no coincide con el filtro activo 3ms
+ ✓ tests/orderStore.test.js > orderStore > createOrder guarda el error y deja la lista intacta 14ms
+ ✓ tests/orderStore.test.js > orderStore > changeStatus actualiza la lista y el pedido seleccionado 16ms
+ ✓ tests/orderStore.test.js > orderStore > changeStatus elimina el pedido si deja de coincidir con el filtro 8ms
+ ✓ tests/orderStore.test.js > orderStore > changeStatus guarda el error y no modifica la lista 18ms
+ ✓ tests/orderStore.test.js > orderStore > clearSelectedOrder limpia el detalle 6ms
+ ✓ tests/OrderDetailPanel.test.js > muestra el pedido, el estado, las fechas, el subtotal y el total 261ms
+ ✓ tests/OrderDetailPanel.test.js > omite las notas ausentes y maneja fechas y filas vacías 42ms
+ ✓ tests/OrderDetailPanel.test.js > SE-03 escapa las entradas del usuario sin insertar HTML 36ms
+ ✓ tests/OrderDetailPanel.test.js > emite close al pulsar el botón o el fondo y conserva el diálogo al pulsar dentro 52ms
+ ✓ tests/OrderStatusBadge.test.js > muestra la etiqueta y la clase para pending 115ms
+ ✓ tests/OrderStatusBadge.test.js > muestra la etiqueta y la clase para confirmed 16ms
+ ✓ tests/OrderStatusBadge.test.js > muestra la etiqueta y la clase para on_the_way 13ms
+ ✓ tests/OrderStatusBadge.test.js > muestra la etiqueta y la clase para delivered 11ms
+ ✓ tests/OrderStatusBadge.test.js > muestra la etiqueta y la clase para rejected 16ms
+ ✓ tests/OrderStatusBadge.test.js > muestra la etiqueta y la clase para cancelled 10ms
+ ✓ tests/OrderStatusBadge.test.js > SE-03 muestra un estado desconocido como texto al actualizar la prop 74ms
+ ✓ tests/router.test.js > guards de navegación > redirige a /login con redirect cuando no hay sesión 62ms
+ ✓ tests/router.test.js > guards de navegación > permite al cliente entrar a /client 10ms
+ ✓ tests/router.test.js > guards de navegación > permite al operador entrar a /operator 9ms
+ ✓ tests/router.test.js > guards de navegación > redirige al cliente que intenta entrar a /operator hacia /client 10ms
+ ✓ tests/router.test.js > guards de navegación > redirige al operador que intenta entrar a /client hacia /operator 10ms
+ ✓ tests/router.test.js > guards de navegación > expulsa a un usuario autenticado de /login hacia su panel 9ms
+ ✓ tests/router.test.js > guards de navegación > permite /register sin sesión 6ms
+ ✓ tests/router.test.js > guards de navegación > conserva la ruta privada solicitada en el query redirect 8ms
+ ✓ tests/RegisterView.test.js > SE-02 registra al cliente sin ofrecer ni enviar un rol privilegiado 336ms
+ ✓ tests/session.test.js > SE-01 sesión del navegador > expira sin otra petición y limpia pedidos, sesión y navegación 112ms
+ ✓ tests/session.test.js > SE-01 sesión del navegador > descarta el JWT vencido al restaurar la sesión antes de entrar al panel 21ms
+ ✓ tests/session.test.js > SE-01 sesión del navegador > envía el bearer y cierra la sesión tras un 401 protegido 25ms
+ ✓ tests/session.test.js > SE-01 sesión del navegador > un 401 de login no adjunta el bearer ni cierra otra sesión 14ms
+ ✓ tests/session.test.js > SE-01 sesión del navegador > descarta respuestas de la cuenta anterior sin cerrar la nueva 14ms
+ ✓ tests/ordersUtils.test.js > interpreta el reloj de SQLite como UTC y respeta el offset ISO explícito 12ms
+ ✓ tests/ordersUtils.test.js > muestra un guion para fecha ausente 1ms
+ ✓ tests/ordersUtils.test.js > formatea cadenas numéricas en bolivianos y usa cero si no hay monto 4ms
+
+ Test Files  8 passed (8)
+      Tests  49 passed (49)
+   Start at  23:53:57
+   Duration  11.77s (environment 67%, import 26%, tests 3%, transform 2%, setup 1%, worker 1%)
+
+Environment  jsdom was created 8 times · 36.89s total, 67% of tracked time
+             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)
+             learn more: https://vitest.dev/guide/improving-performance#test-environments

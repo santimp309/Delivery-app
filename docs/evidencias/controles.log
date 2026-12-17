@@ -1,0 +1,27 @@
+1.7.7
+installed by downloading from release page
+built with go1.23.4 compiler for linux/amd64
+actionlint .github/workflows OK
+bash -n scripts/rollback-drill.sh OK
+git apply --check docs/evidencias/mantenimiento/cambio.patch OK
+Sin .env reales ni bases SQLite versionadas.
+Archivos sensibles en el índice de Git ["cache.sqlite3-wal","config/.env.production"]
+Control negativo del índice aislado, bloqueo esperado OK
+8.24.3
+12:02AM INF scanned ~76 bytes (76 bytes) in 28.9ms
+12:02AM WRN leaks found: 1
+Gitleaks, clave aleatoria sintética rechazada OK
+Docker Compose version v2.39.4
+Compose local OK
+ghcr.io/santimp309/delivery-app-backend:v1.0.0
+ghcr.io/santimp309/delivery-app-frontend:v1.0.0
+Compose prod sin build, volumen y dependencia saludable OK
+Configuración del ensayo con puerto aleatorio OK
+Selector local de tags, se rechazó v1.x y se generaron estas etiquetas para main y dos versiones de ejemplo
+tag=latest
+repository=ghcr.io/santimp309/delivery-app
+tag=v1.0.0
+repository=ghcr.io/santimp309/delivery-app
+tag=v1.1.0
+repository=ghcr.io/santimp309/delivery-app
+Simulación de evento PR sin etiquetas de publicación OK

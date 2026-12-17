@@ -10,3 +10,9 @@ coverage
 .gitignore
 Dockerfile
 .dockerignore
+
+**/.env*
+**/*.sqlite*
+**/*.db*
+**/*.pem
+**/*.key

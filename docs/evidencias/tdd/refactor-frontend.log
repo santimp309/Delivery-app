@@ -1,0 +1,12 @@
+
+> delivery-app-frontend@0.0.0 test
+> vitest run
+
+
+ RUN  v5.1.2 /home/josu/Escritorio/delivery-app/frontend
+
+
+ Test Files  3 passed (3)
+      Tests  28 passed (28)
+   Start at  23:42:52
+   Duration  8.88s (environment 59%, transform 20%, import 17%, tests 2%, worker 1%, setup 1%)

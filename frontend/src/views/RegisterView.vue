@@ -8,7 +8,7 @@ const MIN_PASSWORD_LENGTH = 8
 const auth = useAuthStore()
 const router = useRouter()
 
-const form = reactive({ name: '', email: '', password: '', role: 'client' })
+const form = reactive({ name: '', email: '', password: '' })
 const errorMessage = ref('')
 const isLoading = ref(false)
 
@@ -36,7 +36,7 @@ async function handleSubmit() {
 <template>
   <section class="auth-card">
     <h1>Crear cuenta</h1>
-    <p class="auth-card__hint">Regístrate como cliente u operador.</p>
+    <p class="auth-card__hint">Regístrate como cliente.</p>
     <p v-if="errorMessage" class="alert alert--error">{{ errorMessage }}</p>
     <form @submit.prevent="handleSubmit">
       <div class="form-field">
@@ -58,13 +58,6 @@ async function handleSubmit() {
           required
         />
         <span class="auth-card__hint">Mínimo 8 caracteres.</span>
-      </div>
-      <div class="form-field">
-        <label for="role">Rol</label>
-        <select id="role" v-model="form.role">
-          <option value="client">Cliente</option>
-          <option value="operator">Operador</option>
-        </select>
       </div>
       <button type="submit" class="btn btn--primary btn--block" :disabled="isLoading">
         {{ isLoading ? 'Creando cuenta…' : 'Registrarme' }}

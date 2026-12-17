@@ -1,8 +1,10 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import bcrypt from 'bcryptjs';
 import { createConnection } from '../src/db/connection.js';
 import { runMigrations } from '../src/db/migrations.js';
 import { runSeed, SEED_USERS } from '../src/db/seed.js';
+
+const DEMO_PASSWORD = 'Password123!';
 
 describe('Database Layer (SQLite in-memory)', () => {
   let testDb;
@@ -10,6 +12,11 @@ describe('Database Layer (SQLite in-memory)', () => {
   beforeEach(() => {
     testDb = createConnection(':memory:');
     runMigrations(testDb);
+  });
+
+  afterEach(() => {
+    testDb.close();
+    vi.unstubAllEnvs();
   });
 
   describe('Migrations', () => {
@@ -87,8 +94,18 @@ describe('Database Layer (SQLite in-memory)', () => {
   });
 
   describe('Seed', () => {
+    it('bloquea la semilla en producción incluso con contraseña', () => {
+      vi.stubEnv('NODE_ENV', 'production');
+      expect(() => runSeed(testDb, DEMO_PASSWORD)).toThrow(/development/);
+      expect(testDb.prepare('SELECT COUNT(*) AS n FROM users').get().n).toBe(0);
+    });
+
+    it('exige una contraseña explícita para la demostración', () => {
+      expect(() => runSeed(testDb, '')).toThrow(/DEMO_PASSWORD/);
+    });
+
     it('seeds the initial client and operator correctly', () => {
-      runSeed(testDb);
+      runSeed(testDb, DEMO_PASSWORD);
 
       const users = testDb.prepare('SELECT id, name, email, password_hash, role FROM users').all();
       expect(users).toHaveLength(2);
@@ -98,16 +115,16 @@ describe('Database Layer (SQLite in-memory)', () => {
 
       expect(client).toBeDefined();
       expect(client.email).toBe('ana@example.com');
-      expect(bcrypt.compareSync('Password123!', client.password_hash)).toBe(true);
+      expect(bcrypt.compareSync(DEMO_PASSWORD, client.password_hash)).toBe(true);
 
       expect(operator).toBeDefined();
       expect(operator.email).toBe('carlos@example.com');
-      expect(bcrypt.compareSync('Password123!', operator.password_hash)).toBe(true);
+      expect(bcrypt.compareSync(DEMO_PASSWORD, operator.password_hash)).toBe(true);
     });
 
     it('is idempotent when executed multiple times', () => {
-      runSeed(testDb);
-      runSeed(testDb);
+      runSeed(testDb, DEMO_PASSWORD);
+      runSeed(testDb, DEMO_PASSWORD);
 
       const count = testDb.prepare('SELECT COUNT(*) as count FROM users').get().count;
       expect(count).toBe(SEED_USERS.length);

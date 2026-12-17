@@ -13,7 +13,7 @@ export function assertValidJwtSecret(env = process.env) {
     throw new Error('JWT_SECRET no está configurado');
   }
 
-  if (secret.length < MIN_JWT_SECRET_LENGTH) {
+  if (secret.trim().length < MIN_JWT_SECRET_LENGTH) {
     throw new Error(`JWT_SECRET debe tener al menos ${MIN_JWT_SECRET_LENGTH} caracteres`);
   }
 }

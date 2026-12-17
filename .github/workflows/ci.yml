@@ -4,6 +4,8 @@ on:
   push:
     branches:
       - main
+    tags:
+      - 'v*'
   pull_request:
     branches:
       - main
@@ -29,6 +31,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
@@ -40,6 +44,9 @@ jobs:
       - name: Run tests
         run: npm test
 
+      - name: Exercise API, provisioning and SQLite backup on ephemeral data
+        run: node ../scripts/smoke-local.mjs
+
   frontend-tests:
     name: Frontend tests
     runs-on: ubuntu-latest
@@ -50,6 +57,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
@@ -70,6 +79,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
@@ -81,61 +93,35 @@ jobs:
         working-directory: frontend
         run: npm audit --audit-level=high
       - name: Check for versioned secrets and databases
+        run: node scripts/check-sensitive.mjs
+      - name: Scan Git history with Gitleaks
         shell: bash
         run: |
-          sensitive_files=$(git ls-files | grep -E '(^|/)\.env$|\.db($|-wal|-shm|-journal)$' || true)
+          set -euo pipefail
+          archive=gitleaks_8.24.3_linux_x64.tar.gz
+          curl -fsSL --retry 3 "https://github.com/gitleaks/gitleaks/releases/download/v8.24.3/$archive" -o "$RUNNER_TEMP/$archive"
+          echo "9991e0b2903da4c8f6122b5c3186448b927a5da4deef1fe45271c3793f4ee29c  $RUNNER_TEMP/$archive" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" git --config .gitleaks.toml --redact --log-opts="--all" .
 
-          if [ -n "$sensitive_files" ]; then
-            echo "::error::Se detectaron archivos sensibles versionados en Git."
-            echo "$sensitive_files"
-            exit 1
-          fi
+  docker-pr:
+    if: github.event_name == 'pull_request'
+    needs: [backend-tests, frontend-tests, security-gate]
+    permissions:
+      contents: read
+    uses: ./.github/workflows/docker.yml
 
-          echo "Sin archivos .env ni *.db* versionados."
+  rollback-pr:
+    if: github.event_name == 'pull_request'
+    needs: docker-pr
+    permissions:
+      contents: read
+    uses: ./.github/workflows/rollback.yml
 
-  docker-build:
-    name: Docker build
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    needs:
-      - backend-tests
-      - frontend-tests
-      - security-gate
+  docker-publish:
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    needs: [backend-tests, frontend-tests, security-gate]
     permissions:
       contents: read
       packages: write
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-      - name: Compute lowercase image repository
-        id: image
-        run: echo "repository=${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-      - name: Log in to GHCR
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Build backend image
-        uses: docker/build-push-action@v6
-        with:
-          context: ./backend
-          push: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
-          tags: |
-            ghcr.io/${{ steps.image.outputs.repository }}/backend:${{ github.sha }}
-            ghcr.io/${{ steps.image.outputs.repository }}/backend:latest
-          cache-from: type=gha,scope=backend
-          cache-to: type=gha,mode=max,scope=backend
-      - name: Build frontend image
-        uses: docker/build-push-action@v6
-        with:
-          context: ./frontend
-          push: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
-          tags: |
-            ghcr.io/${{ steps.image.outputs.repository }}/frontend:${{ github.sha }}
-            ghcr.io/${{ steps.image.outputs.repository }}/frontend:latest
-          cache-from: type=gha,scope=frontend
-          cache-to: type=gha,mode=max,scope=frontend
+    uses: ./.github/workflows/docker.yml

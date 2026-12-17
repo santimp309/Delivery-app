@@ -12,6 +12,7 @@ export default defineConfig(({ mode }) => {
     plugins: [vue()],
     server: {
       proxy: {
+        '^/health$': { target: backendOrigin, changeOrigin: true },
         '/api': {
           target: backendOrigin,
           changeOrigin: true

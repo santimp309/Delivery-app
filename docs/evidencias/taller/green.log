@@ -1,0 +1,13 @@
+[backend] NO_COLOR=1 npm test -- tests/security.test.js
+> delivery-app-backend@1.0.0 test
+> vitest run tests/security.test.js
+
+
+ RUN  v5.1.2 <repo>/backend
+
+
+ Test Files  1 passed (1)
+      Tests  54 passed (54)
+   Start at  17:24:04
+   Duration  3.25s (tests 64%, import 26%, transform 10%, worker 1%)
+Salida 0

@@ -1,0 +1,134 @@
+[backend] npm ci
+npm notice This endpoint is being retired. Use the bulk advisory endpoint instead. See the following docs for more info: https://api-docs.npmjs.com/#tag/Audit
+
+added 148 packages in 6s
+
+39 packages are looking for funding
+  run `npm fund` for details
+Salida 0
+
+[backend] npm test
+
+> delivery-app-backend@1.0.0 test
+> vitest run
+
+
+ RUN  v5.1.2 <repo>/backend
+
+
+ Test Files  9 passed (9)
+      Tests  166 passed (166)
+   Start at  17:27:47
+   Duration  6.87s (tests 54%, import 29%, transform 16%, worker 1%)
+
+Salida 0
+
+[backend] npm audit --audit-level=high
+found 0 vulnerabilities
+Salida 0
+
+[frontend] npm ci
+npm warn deprecated whatwg-encoding@3.1.1: Use @exodus/bytes instead for a more spec-conformant and faster implementation
+
+added 125 packages, and audited 126 packages in 5s
+
+24 packages are looking for funding
+  run `npm fund` for details
+
+found 0 vulnerabilities
+Salida 0
+
+[frontend] npm test
+
+> delivery-app-frontend@0.0.0 test
+> vitest run
+
+
+ RUN  v5.1.2 <repo>/frontend
+
+
+ Test Files  8 passed (8)
+      Tests  49 passed (49)
+   Start at  17:28:03
+   Duration  7.49s (environment 59%, import 20%, transform 15%, tests 4%, setup 1%, worker 1%)
+
+Environment  jsdom was created 8 times · 22.08s total, 59% of tracked time
+             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)
+             learn more: https://vitest.dev/guide/improving-performance#test-environments
+
+Salida 0
+
+[frontend] npm run build
+
+> delivery-app-frontend@0.0.0 build
+> vite build
+
+vite v6.4.6 building for production...
+transforming...
+✓ 46 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                   0.40 kB │ gzip:  0.27 kB
+dist/assets/index-DOWHX7Dy.css    3.10 kB │ gzip:  1.04 kB
+dist/assets/index-ChovmWHZ.js   119.18 kB │ gzip: 45.01 kB
+✓ built in 3.01s
+Salida 0
+
+[frontend] npm audit --audit-level=high
+found 0 vulnerabilities
+Salida 0
+
+[delivery-app] node scripts/smoke-local.mjs
+Alta local mediante CLI completada.
+GET /health 200
+GET /api/health 200
+POST /api/auth/register 403
+POST /api/auth/register 201
+POST /api/auth/login 200
+POST /api/orders 201
+PATCH /api/orders/1/status 403
+PATCH /api/orders/1/status 200
+GET /api/orders 200
+Copia SQLite reabierta, integridad ok y pedido confirmado presente.
+GET /health 503
+Salida 0
+
+[delivery-app] node scripts/check-sensitive.mjs
+Sin .env reales ni bases SQLite versionadas.
+Salida 0
+
+[delivery-app] actionlint .github/workflows/ci.yml .github/workflows/docker.yml .github/workflows/rollback.yml
+Salida 0
+
+[delivery-app] bash -n scripts/rollback-drill.sh
+Salida 0
+
+[delivery-app] gitleaks git --config .gitleaks.toml --redact --log-opts=--all .
+
+    ○
+    │╲
+    │ ○
+    ○ ░
+    ░    gitleaks
+
+5:28PM INF 22 commits scanned.
+5:28PM INF scanned ~867289 bytes (867.29 KB) in 799ms
+5:28PM INF no leaks found
+Salida 0
+
+[delivery-app] docker-compose config --quiet
+Salida 0
+
+[delivery-app] docker-compose -f docker-compose.yml -f docker-compose.prod.yml config --quiet
+Salida 0
+
+[delivery-app] docker-compose -f docker-compose.yml -f docker-compose.prod.yml config --images
+ghcr.io/santimp309/delivery-app-frontend:v1.0.0
+ghcr.io/santimp309/delivery-app-backend:v1.0.0
+Salida 0
+
+[delivery-app] docker-compose --env-file /dev/null -p delivery-drill-test -f docker-compose.yml config --quiet
+Salida 0
+
+[delivery-app] git diff --check 0e4a1e7..HEAD
+Salida 0

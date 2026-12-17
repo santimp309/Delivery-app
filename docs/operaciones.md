@@ -1,389 +1,191 @@
-# Operaciones — DeliveryApp
+# Operación de DeliveryApp
 
-Guía operativa para desplegar, verificar, respaldar y revertir DeliveryApp con
-Docker Compose.
+## Topología y requisitos
 
-## 1. Topología
+El navegador llega a nginx en el puerto 8080. Nginx sirve Vue y reenvía `/health` y `/api/` a `backend:3000` por la red privada de Compose. El backend Node 22 usa SQLite en modo WAL en `/app/data/delivery.db`. El volumen `delivery_data` conserva los datos al recrear contenedores bajo el mismo proyecto. Mantener una sola instancia del backend. Las imágenes [backend](../backend/Dockerfile) y [frontend](../frontend/Dockerfile) son multi-etapa y ejecutan como `node` y `nginx`.
 
-```
-Navegador
-   │  http://localhost:8080
-   ▼
-frontend (nginx:alpine, no-root, puerto 8080)
-   │  /api/  →  proxy_pass http://backend:3000
-   ▼
-backend (node:22-slim, no-root, puerto 3000)
-   │  better-sqlite3
-   ▼
-volumen delivery_data  →  /app/data/delivery.db (+ WAL/SHM)
-```
+Para desarrollo se usaron Node 22.24.0 y npm 10.9.9. Si falta un binario nativo hacen falta Python 3, make y un compilador C++. Para los comandos siguientes usar Bash, curl y OpenSSL. Para contenedores usar Docker Engine con Compose v2 compatible con `!reset` y `--wait`. Se validó la configuración con Compose 2.39.4. En un servidor público terminar TLS antes de exponer la aplicación y restringir el acceso a la base y a las copias.
 
-| Componente | Imagen | Puerto | Persistencia |
-|---|---|---|---|
-| `frontend` | `delivery-app-frontend:<tag>` | `8080` publicado (`FRONTEND_PORT`) | Ninguna |
-| `backend` | `delivery-app-backend:<tag>` | `3000` solo interno (`expose`) | Volumen `delivery_data` en `/app/data` |
+## Entorno
 
-El backend ejecuta las migraciones al arrancar (`docker-entrypoint.sh`) y luego
-inicia el servidor. El frontend sirve la SPA y hace de proxy inverso hacia
-`backend:3000`, por lo que el navegador habla con un único origen.
+| Variable | Uso |
+|---|---|
+| `JWT_SECRET` | Obligatoria fuera de pruebas. Generar 32 bytes aleatorios como hexadecimal. Rotar invalida las sesiones. No pasar como argumento de build |
+| `CORS_ORIGIN` | Lista de orígenes exactos separados por comas. Vite usa `http://localhost:5173`. Compose requiere un valor, por defecto en la plantilla `http://localhost:8080` |
+| `PORT`, `DB_PATH` | Local 3000 y `backend/delivery.db` al ejecutar desde backend. En Compose 3000 y `/app/data/delivery.db` |
+| `NODE_ENV` | `development` local, `production` en Compose, `test` solo en pruebas |
+| `TRUST_PROXY` | Compose define `nginx` para un único salto y sobrescribe X-Forwarded-For. Dejar sin definir en acceso directo |
+| `AUTH_RATE_LIMIT_WINDOW_MS`, `AUTH_RATE_LIMIT_MAX` | Ventana de 900000 ms y 10 intentos de autenticación por IP y proceso |
+| `DEMO_PASSWORD` | Solo para sembrar datos locales, al menos ocho caracteres |
+| `VITE_API_URL` | Opcional en desarrollo. Por defecto `/api`. No incluir secretos en variables Vite |
+| `FRONTEND_PORT` | Puerto del host, 8080 por defecto. Ajustar el origen si cambia |
+| `IMAGE_TAG` | `local` en build local. Para GHCR seleccionar una etiqueta publicada o el SHA completo |
+| `GHCR_REPOSITORY` | Opcional para forks, en minúsculas. Por defecto `ghcr.io/santimp309/delivery-app` |
 
-## 2. Prerrequisitos
+## Desarrollo sin Docker
 
-- Docker Engine 24+ o Docker Desktop con Compose v2.
-- `curl`, `openssl` y `jq` (opcional, para extraer el token en los smoke tests).
-- Shell `bash`: Linux, macOS, WSL o Git Bash. En PowerShell, cambia
-  `export VAR=valor` por `$env:VAR = "valor"`.
-- Acceso al repositorio y, si el paquete es privado, credenciales de GHCR.
-
-## 3. Variables de entorno
-
-Compose lee `.env` de la raíz del proyecto. `.env.example` sirve de plantilla.
-
-| Variable | Obligatoria | Valor por defecto | Descripción |
-|---|---|---|---|
-| `JWT_SECRET` | Sí | — | Secreto de firma JWT. Mínimo 32 caracteres. Si falta o es débil, el backend no arranca. |
-| `CORS_ORIGIN` | Sí | — | Orígenes permitidos, separados por coma. Usa el origen exacto del frontend (`http://localhost:8080`). |
-| `FRONTEND_PORT` | No | `8080` | Puerto del host mapeado al `8080` del contenedor nginx. |
-| `IMAGE_TAG` | No | `local` | Etiqueta de las imágenes. En despliegue usa el SHA del commit. |
-| `AUTH_RATE_LIMIT_WINDOW_MS` | No | `900000` | Ventana del limitador de autenticación (15 min). |
-| `AUTH_RATE_LIMIT_MAX` | No | `10` | Intentos por IP y ventana en `/api/auth/*`. |
-
-Variables fijadas dentro de `docker-compose.yml` (no se configuran en `.env`):
-
-| Variable | Valor | Motivo |
-|---|---|---|
-| `NODE_ENV` | `production` | Activa el endurecimiento de CORS y la validación del secreto. |
-| `PORT` | `3000` | Puerto interno del backend. |
-| `DB_PATH` | `/app/data/delivery.db` | Ubicación de SQLite dentro del volumen persistente. |
-
-> `JWT_SECRET` está vacío a propósito en `.env.example`: Compose falla con un
-> mensaje claro hasta que se configure un secreto real.
-
-Notas de seguridad:
-
-- Nunca versiones `.env`. `.gitignore` excluye `.env` y `.env.*`, salvo `.env.example`.
-- Rotar `JWT_SECRET` invalida todos los tokens emitidos.
-- El limitador de autenticación usa memoria del proceso: con varias réplicas cada
-  una tendría su propio contador.
-
-## 4. Preparación
+Desde la raíz, crear el entorno de backend solo si aún no existe. Usar una clave diferente para cada entorno.
 
 ```bash
-cp .env.example .env
-openssl rand -base64 48
-# Pega el resultado en JWT_SECRET dentro de .env
-chmod 600 .env
-docker compose config
+cd backend
+umask 077
+if [ ! -e .env ]; then
+  sed '/^JWT_SECRET=/d' .env.example > .env
+  printf 'JWT_SECRET=%s\n' "$(openssl rand -hex 32)" >> .env
+fi
+npm ci
+npm run dev
 ```
 
-`docker compose config` expande las variables y valida el YAML. No compartas su
-salida: muestra los valores de los secretos.
+En otra terminal desde la raíz ejecutar `cd frontend && npm ci && npm run dev` y abrir `http://localhost:5173`. El servidor migra al iniciar. `npm run migrate` permite hacerlo explícitamente en backend.
 
-## 5. Despliegue
+### Demostración local opcional
 
-### 5.1 Build local desde un commit
+Usar una base exclusiva de desarrollo con `NODE_ENV=development`. Desde `backend/` ejecutar lo siguiente en Bash.
 
 ```bash
-git fetch --all
-git checkout <commit>
-export IMAGE_TAG=$(git rev-parse HEAD)
-docker compose build
-docker compose up -d
+read -rsp 'Clave temporal de demostración: ' DEMO_PASSWORD
+echo
+DEMO_PASSWORD="$DEMO_PASSWORD" npm run seed
+unset DEMO_PASSWORD
 ```
 
-Usa el SHA completo para que la etiqueta coincida con la que publica CI en GHCR.
+Crea `ana@example.com` (cliente) y `carlos@example.com` (operador) con la clave elegida. La semilla es idempotente, no cambia contraseñas existentes. En producción se rechaza. Antes de actualizar una instalación antigua revisar cuentas privilegiadas y de demostración, sustituir credenciales conocidas y rotar el JWT. No se eliminan cuentas existentes automáticamente.
 
-### 5.2 Despliegue desde GHCR
+### Aprovisionar un operador
 
-CI publica `ghcr.io/<owner>/<repo>/backend:<sha>` y
-`ghcr.io/<owner>/<repo>/frontend:<sha>` solo en push a `main`.
+Solo administradores del servidor con acceso autorizado a la base. Desde `backend/` usar la CLI sin dejar la contraseña en argumentos o historial.
 
 ```bash
-export IMAGE_TAG=<sha>
-docker login ghcr.io -u <usuario>   # solo si el paquete es privado
-docker pull ghcr.io/<owner>/<repo>/backend:$IMAGE_TAG
-docker pull ghcr.io/<owner>/<repo>/frontend:$IMAGE_TAG
-docker tag ghcr.io/<owner>/<repo>/backend:$IMAGE_TAG delivery-app-backend:$IMAGE_TAG
-docker tag ghcr.io/<owner>/<repo>/frontend:$IMAGE_TAG delivery-app-frontend:$IMAGE_TAG
-docker compose up -d
+read -rsp 'Clave del operador: ' OPERATOR_PASSWORD
+echo
+printf '%s' "$OPERATOR_PASSWORD" | npm run create-operator -- "Operador Norte" operador@example.com
+unset OPERATOR_PASSWORD
 ```
 
-`docker-compose.yml` referencia las imágenes locales `delivery-app-*:<tag>`; el
-retag permite reutilizar lo publicado en GHCR sin cambiar Compose. Si prefieres
-hacer pull directo, apunta los campos `image:` a la ruta de GHCR.
+En Compose, desde la raíz, sustituir el comando del pipe por `docker compose exec -T backend node scripts/create-operator.js "Operador Norte" operador@example.com`. En producción usar la función `delivery_prod` definida más abajo en lugar de `docker compose`. El correo debe ser nuevo, la contraseña debe tener al menos ocho caracteres y la CLI solo devuelve el ID. El operador accede por el login normal. No existe endpoint de promoción.
 
-### 5.3 Primer arranque y datos
+## Compose local
 
-Las tablas se crean automáticamente. La semilla es opcional e idempotente:
+Preparar `.env` de la raíz con permisos privados. Usar `config --quiet` para evitar imprimir secretos.
 
 ```bash
-docker compose exec backend npm run seed
-```
-
-Crea usuarios de demostración (`ana@example.com` cliente y
-`carlos@example.com` operador, ambos con `Password123!`). No la ejecutes en
-producción real salvo que vayas a cambiar esas credenciales.
-
-`docker compose down` conserva el volumen. `docker compose down -v` elimina los
-datos: úsalo solo si tienes respaldo.
-
-### 5.4 Verificación del estado
-
-```bash
+umask 077
+if [ ! -e .env ]; then
+  sed '/^JWT_SECRET=/d' .env.example > .env
+  printf 'JWT_SECRET=%s\n' "$(openssl rand -hex 32)" >> .env
+fi
+docker compose config --quiet
+docker compose up -d --build --wait --wait-timeout 150
 docker compose ps
-docker compose logs -f backend
-docker compose exec backend id
-docker compose exec backend ls -la /app/data
 ```
 
-Esperado:
+El backend ejecuta migraciones idempotentes al arrancar. Su healthcheck consulta SQLite. El frontend espera `service_healthy` y sondea la portada y el alias de salud a través de nginx. `docker compose down` conserva el volumen. Evitar `down -v` con datos reales.
 
-- `backend` y `frontend` en estado `running` y `healthy`.
-- `id` del backend muestra `uid=1000(node)`.
-- `/app/data` pertenece a `node` y contiene `delivery.db` (y `-wal`/`-shm`).
+## Publicación y despliegue GHCR
 
-## 6. Smoke tests post-despliegue
+[CI](../.github/workflows/ci.yml) exige pruebas de backend, frontend, build, humo y Security Gate. Para PR hacia main se construye y valida el stack sin publicar. Si pasa, CI llama al [ensayo aislado](evidencias/rollback/README.md) en otro runner. El workflow también permite ejecución manual desde la rama predeterminada. En push a main, [Docker](../.github/workflows/docker.yml) publica SHA completo y `latest`. Una etiqueta `vMAJOR.MINOR.PATCH` de un commit alcanzable desde main genera SHA y versión. Los tags que empiezan por `v` se vuelven a verificar y un formato inválido falla. El token de GitHub obtiene escritura de paquetes solo en el job de publicación. No se despliega automáticamente sobre un servidor.
 
-Define la URL base y ejecuta los bloques en orden:
+Las imágenes previstas del origen actual son `ghcr.io/santimp309/delivery-app-backend` y `ghcr.io/santimp309/delivery-app-frontend`. Verificar que ambas existen para la misma versión en [GitHub Actions](https://github.com/santimp309/delivery-app/actions) y GHCR. Si son privadas usar `docker login ghcr.io` con permiso de lectura de paquetes. Los tags siguientes son ejemplos de operación. Su publicación está pendiente.
+
+```bash
+delivery_prod() {
+  docker compose -f docker-compose.yml -f docker-compose.prod.yml "$@"
+}
+export IMAGE_TAG=v1.0.0
+delivery_prod config --quiet
+delivery_prod config --images
+delivery_prod pull
+delivery_prod up -d --no-build --wait --wait-timeout 150
+delivery_prod ps
+```
+
+Usar el mismo directorio y nombre de proyecto para conservar el volumen. Para separar entornos definir antes un `COMPOSE_PROJECT_NAME` propio y un puerto libre. El [override](../docker-compose.prod.yml) elimina ambos builds. Anotar versión y digests, actualizar `IMAGE_TAG` en el entorno persistente tras comprobar el resultado y evitar `latest` para restauraciones. Incrementar PATCH para correcciones compatibles, MINOR para funciones compatibles y MAJOR para cambios incompatibles. La restricción de registro modifica el contrato anterior.
+
+## Smoke test
 
 ```bash
 BASE_URL=http://localhost:8080
-```
-
-### 6.1 Healthcheck
-
-```bash
-curl -fsS "$BASE_URL/api/health"
-```
-
-Esperado: `{"status":"ok","database":"connected"}`.
-
-### 6.2 Frontend
-
-```bash
 curl -fsSI "$BASE_URL/"
+curl -fsS -w '\nHTTP %{http_code}\n' "$BASE_URL/health"
+curl -fsS -w '\nHTTP %{http_code}\n' "$BASE_URL/api/health"
 ```
 
-Esperado: `HTTP/1.1 200 OK` con `Content-Type: text/html`.
+La portada debe responder 200 y servir HTML. Ambas rutas de salud deben responder 200 con `{"status":"ok","database":"connected"}`. Un fallo de consulta devuelve 503 con `{"status":"error","database":"disconnected"}` y hace fallar `curl -f`. Verificar en un entorno de prueba que un cliente pueda crear y listar un pedido y que un operador pueda confirmarlo. Para comprobar ese flujo con datos desechables ejecutar `node scripts/smoke-local.mjs` desde la raíz tras instalar backend. [Salida local](evidencias/smoke-local.log).
 
-### 6.3 Registro y login
+## Copias y restauración
 
-```bash
-SMOKE_EMAIL="smoke-$(date +%s)@example.com"
-
-REGISTER_RESPONSE=$(curl -fsS -X POST "$BASE_URL/api/auth/register" \
-  -H 'Content-Type: application/json' \
-  -d "{\"name\":\"Smoke Test\",\"email\":\"$SMOKE_EMAIL\",\"password\":\"Password123!\"}")
-
-TOKEN=$(printf '%s' "$REGISTER_RESPONSE" | jq -r '.token')
-
-curl -fsS -X POST "$BASE_URL/api/auth/login" \
-  -H 'Content-Type: application/json' \
-  -d "{\"email\":\"$SMOKE_EMAIL\",\"password\":\"Password123!\"}"
-```
-
-Esperado: `201` al registrar y `200` al hacer login, ambos con `user` y `token`.
-
-### 6.4 Crear pedido
+El modo WAL requiere un respaldo consistente. Usar [la API de backup](../backend/scripts/backup.js) en línea. Crear una copia diaria y otra antes de actualizar. Guardar el archivo fuera del volumen con acceso restringido y comprobar que se puede abrir. Para desarrollo local ejecutar `cd backend && npm run backup`.
 
 ```bash
-curl -fsS -X POST "$BASE_URL/api/orders" \
-  -H "Authorization: Bearer $TOKEN" \
-  -H 'Content-Type: application/json' \
-  -d '{
-    "delivery_address": "Av. Arce 2140, La Paz",
-    "notes": "Smoke test",
-    "items": [
-      { "name": "Hamburguesa Clásica", "quantity": 1, "unit_price": 35 }
-    ]
-  }'
-```
-
-Esperado: `201`, `total_amount` igual a `35` y `status` `pending`.
-
-### 6.5 Listar pedidos
-
-```bash
-curl -fsS "$BASE_URL/api/orders" -H "Authorization: Bearer $TOKEN"
-```
-
-Esperado: `200` con el pedido recién creado en `orders`.
-
-### 6.6 Verificación visual
-
-Abre `http://localhost:8080` en el navegador y comprueba:
-
-1. La aplicación carga sin errores de red.
-2. Registro y login funcionan.
-3. Se puede crear un pedido y aparece en la lista con estado `pending`.
-
-| Prueba | Comando | Resultado esperado |
-|---|---|---|
-| Healthcheck | `curl -fsS $BASE_URL/api/health` | `status: ok`, `database: connected` |
-| Frontend | `curl -fsSI $BASE_URL/` | `200`, `text/html` |
-| Registro | `POST /api/auth/register` | `201` + `token` |
-| Login | `POST /api/auth/login` | `200` + `token` |
-| Crear pedido | `POST /api/orders` | `201`, `pending`, total `35` |
-| Listar pedidos | `GET /api/orders` | `200` con el pedido |
-| Visual | Navegador en `:8080` | Flujo completo sin errores |
-
-## 7. Respaldo y restauración de SQLite
-
-SQLite corre en modo WAL. No copies solo `delivery.db` mientras el backend está
-escribiendo: puedes obtener un archivo inconsistente. Usa la API de respaldo o
-detén el backend.
-
-### 7.1 Respaldo online (recomendado)
-
-```bash
+umask 077
 mkdir -p backups
-docker compose exec backend node scripts/backup.js
-docker compose exec backend ls -lt /app/data/backups
-docker compose cp backend:/app/data/backups/<archivo>.db ./backups/
+delivery_prod exec -T backend npm run backup
+delivery_prod exec -T backend ls -lt /app/data/backups/
+read -rp 'Nombre del respaldo recién creado, con extensión .db: ' snapshot
+[[ "$snapshot" =~ ^delivery-[0-9TZ-]+\.db$ ]] || exit 1
+delivery_prod cp "backend:/app/data/backups/$snapshot" "./backups/$snapshot"
+test -s "./backups/$snapshot" || exit 1
+sha256sum "./backups/$snapshot"
 ```
 
-El script usa `database.backup()` de better-sqlite3, que produce una copia
-consistente incluso con escrituras concurrentes. Los respaldos quedan en
-`/app/data/backups` dentro del volumen; cópialos fuera del host del contenedor y
-poda los antiguos.
-
-### 7.2 Respaldo en frío (alternativa)
+Para restaurar, bloquear escrituras, comprobar la copia y su compatibilidad con el esquema. Conservar previamente una copia del estado actual. Con los contenedores creados y el respaldo seleccionado en `snapshot`, ejecutar cada paso solo si el anterior tuvo éxito.
 
 ```bash
-docker compose stop backend
-docker compose cp backend:/app/data ./backups/data-$(date +%Y%m%d-%H%M%S)
-docker compose start backend
+[[ "$snapshot" =~ ^delivery-[0-9TZ-]+\.db$ ]] || exit 1
+test -s "./backups/$snapshot" || exit 1
+delivery_prod stop frontend backend || exit 1
+delivery_prod run --rm -T --no-deps -u root --entrypoint sh backend -ec '
+  cd /app/data
+  cat > restore.db
+  test -s restore.db
+  node -e "const D=require(\"better-sqlite3\");const db=new D(\"restore.db\",{readonly:true});if(db.pragma(\"integrity_check\",{simple:true})!==\"ok\")process.exit(1)"
+  chown node:node restore.db
+  rm -f delivery.db-wal delivery.db-shm
+  mv restore.db delivery.db
+' < "./backups/$snapshot" || exit 1
+delivery_prod up -d --no-build --force-recreate --wait --wait-timeout 150
 ```
 
-Copia el directorio completo (base, WAL, SHM y respaldos existentes). Al estar
-detenido el backend, el conjunto es consistente.
+Repetir el humo, verificar un registro previo y anotar qué escrituras podrían haberse perdido. El humo local comprobó la integridad de una copia reabierta. Falta probar esta sustitución en Compose.
 
-### 7.3 Retención
+## Rollback de versión
 
-- Conserva al menos un respaldo diario y uno previo a cada despliegue.
-- Copia los respaldos fuera del servidor (almacenamiento externo o cifrado).
-- Verifica periódicamente que un respaldo se puede restaurar.
-- No versiones `backups/`: ya está en `.gitignore`.
-
-### 7.4 Restauración
+Escenario de incidente de `v1.1.0` a `v1.0.0`. Para la práctica usar únicamente [la simulación con imágenes locales](evidencias/rollback/README.md). No etiquetar la variante con fallo en GHCR. Los comandos siguientes son para una instalación con ambas versiones ya publicadas y verificadas. Antes de desplegar una nueva versión, conservar los dos digests estables, tomar el respaldo y registrar un pedido de control en el entorno de ensayo. Ante 503 o fallos de negocio, detener el tráfico de escritura, guardar diagnósticos sin secretos y verificar compatibilidad de la base con la versión previa.
 
 ```bash
-docker compose stop backend
-
-docker compose cp ./backups/<archivo>.db backend:/app/data/delivery.db
-
-docker compose run --rm --no-deps -u root --entrypoint sh backend -c \
-  'rm -f /app/data/delivery.db-wal /app/data/delivery.db-shm && chown node:node /app/data/delivery.db'
-
-docker compose start backend
-docker compose logs -f backend
+# En la misma sesión Bash, con delivery_prod y BASE_URL ya definidos
+delivery_prod ps
+delivery_prod images
+export IMAGE_TAG=v1.0.0
+delivery_prod config --quiet || exit 1
+delivery_prod pull || exit 1
+while read -r image; do
+  docker image inspect --format '{{json .RepoDigests}}' "$image"
+done < <(delivery_prod config --images)
 ```
 
-Notas:
-
-- El backend debe haber existido al menos una vez para que `docker compose cp`
-  tenga un contenedor destino.
-- Eliminar `-wal` y `-shm` evita mezclar el WAL viejo con la base restaurada.
-- El `chown` es necesario porque la copia puede quedar propiedad de `root`.
-- Restaura un respaldo del mismo esquema que la imagen que vas a ejecutar.
-
-### 7.5 Verificación tras restaurar
-
-Repite la sección 6 completa (healthcheck, registro/login, pedido y frontend).
-
-## 8. Rollback
-
-Un despliegue involucra tres capas: código, imagen y datos. Las migraciones son
-hacia adelante; una imagen antigua puede no entender un esquema nuevo.
-
-### 8.1 Rollback por tag de imagen
-
-Lista las imágenes disponibles:
+Comparar ambos digests con el registro aprobado para `v1.0.0`. Detenerse si difieren. Si el esquema es incompatible, seguir la restauración anterior con la copia previa a la actualización **antes** de levantar la versión anterior. Con esquema compatible, mantener el volumen y ejecutar lo siguiente.
 
 ```bash
-docker images --format '{{.Repository}}:{{.Tag}}' | grep '^delivery-app-'
+delivery_prod up -d --no-build --force-recreate --wait --wait-timeout 150 || exit 1
+delivery_prod ps
+curl -fsSI "$BASE_URL/"
+curl -fsS -w '\nHTTP %{http_code}\n' "$BASE_URL/health"
+curl -fsS -w '\nHTTP %{http_code}\n' "$BASE_URL/api/health"
 ```
 
-Vuelve al tag anterior:
+Antes de reabrir escrituras, exigir ambos contenedores saludables, portada y salud con 200, login nuevo y el mismo ID, importe y estado del pedido de control. Ante un fallo mantener la ventana de mantenimiento y conservar el volumen para diagnóstico. Mantener el tag estable en `.env`. Registrar incidente, hora, digests, evidencia de datos y resolución mediante PR. El [ensayo aislado](evidencias/rollback/README.md) usa imágenes locales y no necesita GHCR. Su ejecución en Docker sigue pendiente. Véase el [procedimiento del taller](evidencias/taller/README.md).
 
-```bash
-export IMAGE_TAG=<sha-anterior>
-docker compose up -d --no-build
-docker compose ps
-```
+## Diagnóstico
 
-`--no-build` evita reconstruir accidentalmente. Si la imagen no existe localmente,
-púllala de GHCR y retagéala (sección 5.2) o reconstrúyela desde ese commit. Para que
-el cambio persista, actualiza `IMAGE_TAG` en `.env`.
-
-### 8.2 Rollback por commit
-
-```bash
-git log --oneline -n 15
-
-# Opción recomendada: revertir en main y dejar que CI redespliegue
-git revert <commit-malo>
-
-# Opción inmediata: volver a un commit bueno y reconstruir
-git checkout <commit-bueno>
-export IMAGE_TAG=$(git rev-parse HEAD)
-docker compose build
-docker compose up -d
-```
-
-Prefiere `git revert` para no reescribir la historia. El checkout en detached HEAD
-es un parche temporal; vuelve a `main` después.
-
-### 8.3 Rollback de datos
-
-Si la versión fallida ejecutó migraciones o corrompió datos, restaura el respaldo
-tomado antes del despliegue (sección 7.4). Empareja siempre imagen y base de datos:
-una imagen antigua contra un esquema nuevo puede fallar.
-
-### 8.4 Cierre del rollback
-
-1. `docker compose ps` con ambos servicios `healthy`.
-2. Re-ejecutar todos los smoke tests de la sección 6.
-3. Revisar `docker compose logs --tail=100 backend`.
-4. Registrar el incidente: commit fallido, tag restaurado, respaldo usado.
-
-## 9. Troubleshooting
-
-| Síntoma | Causa probable | Solución |
-|---|---|---|
-| `docker compose config` falla por `JWT_SECRET` o `CORS_ORIGIN` | Variable vacía o ausente | Definirla en `.env`; `JWT_SECRET` con 32+ caracteres. |
-| Backend reinicia en bucle con `Configuración inválida` | Secreto JWT ausente o corto | Corregir `.env` y `docker compose up -d`. |
-| `backend` unhealthy | Migraciones, permisos o DB inaccesible | `docker compose logs backend`; revisar `/app/data` y `DB_PATH`. |
-| Frontend responde `502 Bad Gateway` | Backend caído o no healthy | `docker compose ps`; `docker compose logs backend`; verificar `backend:3000`. |
-| `429 Too Many Requests` en auth | Rate limit alcanzado | Esperar la ventana o ajustar `AUTH_RATE_LIMIT_*`. |
-| Errores CORS en el navegador | Origen no incluido | Ajustar `CORS_ORIGIN` al origen exacto (esquema, host y puerto). |
-| `EACCES` al escribir SQLite | Volumen sin permisos para `node` | `docker compose run --rm --no-deps -u root --entrypoint sh backend -c 'chown -R node:node /app/data'` |
-| `node-gyp` al instalar `better-sqlite3` | Base musl o sin prebuild | Mantener `node:22-slim`; si no hay prebuild, añadir `python3 make g++` en la etapa `deps`. |
-| Puerto `8080` ocupado | Otro servicio en el host | Cambiar `FRONTEND_PORT` en `.env`. |
-| Los datos desaparecieron | Se ejecutó `docker compose down -v` | Restaurar el último respaldo (sección 7.4). |
-| `docker compose pull` no encuentra la imagen | Compose usa nombres locales `delivery-app-*` | Retagear la imagen de GHCR (sección 5.2) o ajustar `image:` en Compose. |
-| `denied` al bajar de GHCR | Paquete privado sin sesión | `docker login ghcr.io` con un token que tenga `read:packages`. |
-| `SQLITE_BUSY` | Múltiples procesos escribiendo | Mantener una sola instancia del backend sobre el volumen. |
-
-Para inspeccionar logs con rotación ya configurada (10 MB x 3 archivos):
-
-```bash
-docker compose logs --tail=100 -f backend
-docker compose logs --tail=100 -f frontend
-```
-
-## 10. Checklist rápido
-
-Antes de desplegar:
-
-- [ ] `.env` con `JWT_SECRET` de 32+ caracteres y `CORS_ORIGIN` correcto.
-- [ ] Respaldo de SQLite tomado.
-- [ ] `IMAGE_TAG` identificable (SHA del commit).
-- [ ] `docker compose config` válido.
-
-Después de desplegar:
-
-- [ ] `docker compose ps` con ambos servicios healthy.
-- [ ] Sección 6 de smoke tests en verde.
-- [ ] Logs sin errores repetitivos.
-- [ ] Respaldo post-despliegue o verificación del previo.
+| Síntoma | Acción |
+|---|---|
+| Configuración inválida o bucle de arranque | Verificar longitud del secreto sin imprimirlo, permisos de `/app/data` y migraciones |
+| 502 o frontend no saludable | Revisar `docker compose ps` y logs de ambos servicios, comprobar backend:3000 y recrear nginx si cambió la IP |
+| 503 | Revisar SQLite, sistema de archivos y volumen antes de recuperar servicio |
+| Error CORS o 429 | Comprobar origen exacto, IP del proxy y ventana de limitación |
+| Puerto ocupado | Ajustar FRONTEND_PORT y CORS_ORIGIN en conjunto |
+| Base aparentemente vacía | Verificar proyecto Compose y volumen antes de intentar restaurar |
+| GHCR denegado o tag ausente | Confirmar permisos, ruta en minúsculas, tag y publicación de ambos paquetes |
+| Error nativo de better-sqlite3 | Comprobar versión de Node y compilador de la etapa deps. Evitar reutilizar node_modules de otro sistema |

@@ -1,0 +1,12 @@
+
+> delivery-app-backend@1.0.0 test
+> vitest run tests/health.test.js
+
+
+ RUN  v5.1.2 /home/josu/Escritorio/delivery-app/backend
+
+
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+   Start at  23:42:25
+   Duration  1.62s (import 60%, transform 24%, tests 15%, worker 2%)

@@ -1,0 +1,43 @@
+
+> delivery-app-frontend@0.0.0 test
+> vitest run tests/formatDateInvalid.test.js
+
+
+ RUN  v5.1.2 /tmp/delivery-qa.441jY5jb/maintenance/frontend
+
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  23:50:41
+   Duration  4.01s (environment 87%, import 5%, transform 5%, setup 1%, tests 1%, worker 1%)
+
+
+> delivery-app-frontend@0.0.0 test
+> vitest run
+
+
+ RUN  v5.1.2 /tmp/delivery-qa.441jY5jb/maintenance/frontend
+
+
+ Test Files  4 passed (4)
+      Tests  30 passed (30)
+   Start at  23:50:48
+   Duration  8.16s (environment 71%, transform 13%, import 12%, tests 2%, setup 2%, worker 1%)
+
+
+> delivery-app-frontend@0.0.0 build
+> vite build --outDir /tmp/delivery-qa.441jY5jb/maintenance-build
+
+vite v6.4.6 building for production...
+
+(!) outDir /tmp/delivery-qa.441jY5jb/maintenance-build is not inside project root and will not be emptied.
+Use --emptyOutDir to override.
+
+transforming...
+✓ 45 modules transformed.
+rendering chunks...
+computing gzip size...
+../../maintenance-build/index.html                   0.40 kB │ gzip:  0.27 kB
+../../maintenance-build/assets/index-DOWHX7Dy.css    3.10 kB │ gzip:  1.04 kB
+../../maintenance-build/assets/index-DUS1LnqS.js   120.21 kB │ gzip: 45.20 kB
+✓ built in 8.82s

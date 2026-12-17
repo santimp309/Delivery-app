@@ -1,169 +1,113 @@
-# Contrato de API — DeliveryApp
+# Contrato HTTP de DeliveryApp
 
-Base URL: `/api`
-Formato de intercambio: `application/json`
-Autenticación: Header `Authorization: Bearer <jwt_token>` en todas las rutas protegidas.
+La base es `/api`. Los cuerpos son JSON, con `Content-Type: application/json`. Para pedidos, enviar `Authorization: Bearer <jwt>`. El servidor acepta JWT firmados con HS256 y vigencia máxima de 15 minutos. Al expirar, iniciar sesión de nuevo. Los nombres de campos son los del JSON. Los ejemplos de contraseña y token son marcadores.
 
----
+| Método y ruta | Acceso | Éxito | Errores específicos |
+|---|---|---|---|
+| `GET /api/health` y `GET /health` | Público | 200 | 503 |
+| `POST /api/auth/register` | Público, alta de cliente | 201 | 400, 403, 409, 429 |
+| `POST /api/auth/login` | Público, ambos roles | 200 | 400, 401, 429 |
+| `POST /api/orders` | Cliente | 201 | 400, 401, 403 |
+| `GET /api/orders` | Ambos roles | 200 | 400, 401, 403 |
+| `GET /api/orders/:id` | Dueño u operador | 200 | 401, 403, 404 |
+| `PATCH /api/orders/:id/status` | Según propiedad y transición | 200 | 400, 401, 403, 404 |
 
-## Convención de Respuestas de Error
-Todos los errores devuelven un JSON consistente:
+## Salud
 
-    {
-      "error": "Descripción clara del error"
-    }
+El mismo [controlador](../backend/src/controllers/healthController.js) ejecuta `SELECT 1` mediante el modelo. Devuelve `Cache-Control: no-store` y uno de estos cuerpos.
 
-Códigos HTTP utilizados:
-- `200 OK`: Consulta o actualización exitosa.
-- `201 Created`: Recurso creado exitosamente.
-- `400 Bad Request`: Datos inválidos o transición de estado no permitida.
-- `401 Unauthorized`: Token ausente, inválido o expirado; credenciales incorrectas.
-- `403 Forbidden`: Rol insuficiente o intento de acceso a un recurso ajeno.
-- `404 Not Found`: Recurso inexistente.
-- `409 Conflict`: El correo electrónico ya está registrado.
-- `413 Payload Too Large`: El cuerpo de la solicitud excede el tamaño máximo permitido.
-- `429 Too Many Requests`: Demasiadas solicitudes a `/api/auth/*`; reintentar más tarde.
+| Estado | Cuerpo |
+|---|---|
+| 200 | `{"status":"ok","database":"connected"}` |
+| 503 | `{"status":"error","database":"disconnected"}` |
 
----
+La consulta comprueba la conexión activa. No verifica integridad, espacio libre ni capacidad de escritura. Si el proceso no arranca, el proxy puede responder 502.
 
-## 1. Salud del Sistema
-### `GET /api/health`
-- **Acceso**: Público.
-- **Respuesta `200 OK`**:
+## Autenticación
 
-    {
-      "status": "ok",
-      "database": "connected"
-    }
+Registro público, con `role` opcional.
 
----
+```json
+{"name":"Ana Pérez","email":"ana@example.com","password":"<clave-de-ejemplo>","role":"client"}
+```
 
-## 2. Autenticación
-### `POST /api/auth/register`
-- **Acceso**: Público.
-- **Body**:
+Login de un usuario ya creado.
 
-    {
-      "name": "Ana Pérez",
-      "email": "ana@example.com",
-      "password": "Password123!",
-      "role": "client"
-    }
+```json
+{"email":"ana@example.com","password":"<clave-de-ejemplo>"}
+```
 
-- **Reglas**: `role` acepta `"client"` (por defecto) u `"operator"`. `password` mínimo 8 caracteres.
-- **Respuesta `201 Created`**:
+Respuesta de registro (201) o login (200).
 
-    {
-      "user": {
-        "id": 1,
-        "name": "Ana Pérez",
-        "email": "ana@example.com",
-        "role": "client"
-      },
-      "token": "<jwt_token>"
-    }
+```json
+{
+  "user": {"id":1,"name":"Ana Pérez","email":"ana@example.com","role":"client"},
+  "token":"<jwt>"
+}
+```
 
-- **Errores**: `400` (campos faltantes o formato inválido), `409` (email duplicado).
+- Los campos obligatorios deben ser cadenas no vacías después de quitar espacios extremos. El correo se convierte a minúsculas. El alta comprueba el formato de correo, exige al menos ocho caracteres de contraseña y rechaza etiquetas script en nombre o correo (400).
+- Solo se admite `client` o la omisión de `role`. `operator` devuelve 403 con `{"error":"El registro público solo admite el rol client"}`. Otro valor, incluido `null`, devuelve 400. Un correo repetido en un alta válida devuelve 409. El [alta de operadores](operaciones.md) es local.
+- El login comprueba correo y contraseña. Si faltan devuelve 400. Si no coinciden devuelve 401. El perfil del operador incluye `"role":"operator"`. Ninguna respuesta contiene el hash. El middleware de pedidos expone internamente solo `req.user = { id, role }`.
 
-### `POST /api/auth/login`
-- **Acceso**: Público.
-- **Body**:
+## Creación y detalle de pedidos
 
-    {
-      "email": "ana@example.com",
-      "password": "Password123!"
-    }
+Ejemplo de `POST /api/orders`.
 
-- **Respuesta `200 OK`**:
+```json
+{
+  "delivery_address":"Av. Arce 2140",
+  "notes":"Timbre 2B",
+  "items":[
+    {"name":"Hamburguesa","quantity":2,"unit_price":35},
+    {"name":"Papas","quantity":1,"unit_price":15}
+  ]
+}
+```
 
-    {
-      "user": {
-        "id": 1,
-        "name": "Ana Pérez",
-        "email": "ana@example.com",
-        "role": "client"
-      },
-      "token": "<jwt_token>"
-    }
+Respuesta completa al crear (201) o consultar `GET /api/orders/10` (200). SQLite utiliza hora UTC con formato `YYYY-MM-DD HH:mm:ss`. Las fechas son ilustrativas.
 
-- **Errores**: `400` (campos vacíos), `401` (credenciales inválidas).
+```json
+{
+  "id":10,"user_id":1,"delivery_address":"Av. Arce 2140",
+  "items":[
+    {"name":"Hamburguesa","quantity":2,"unit_price":35},
+    {"name":"Papas","quantity":1,"unit_price":15}
+  ],
+  "total_amount":85,"notes":"Timbre 2B","status":"pending",
+  "created_at":"2026-12-14 15:00:00","updated_at":"2026-12-14 15:00:00"
+}
+```
 
----
+- Dirección de 1 a 200 caracteres y notas opcionales de hasta 500 tras `trim`. Notas ausentes, nulas o en blanco se devuelven como `null`. Ambos campos son texto plano. Las etiquetas HTML y los controles C0, DEL y C1 se rechazan con 400 sin insertar el pedido, salvo tabulación, LF y CR. Se conservan comparaciones como `piso < 10` y saltos de línea interiores. Tampoco se admiten etiquetas script en nombres de productos.
+- De 1 a 20 ítems. Nombre obligatorio, `quantity` entero seguro desde 1 y `unit_price` número finito mayor que cero. Las cadenas numéricas se rechazan. El total redondeado a centavos debe ser positivo y seguro. Un incumplimiento devuelve 400 sin insertar.
+- Se ignoran `user_id`, `status` y `total_amount` enviados al crear. Solo el titular y los operadores pueden consultar el detalle. El identificador debe convertirse a entero positivo seguro. Si es inválido o no existe se devuelve 404. Si pertenece a otro cliente se devuelve 403.
 
-## 3. Pedidos (`orders`)
+## Listado
 
-### `POST /api/orders`
-- **Acceso**: Solo rol `client`.
-- **Body**:
+`GET /api/orders?status=pending` devuelve resúmenes por ID descendente. El cliente solo recibe los propios y el operador ve todos. Sin resultados devuelve `{"orders":[]}`. Omitir el filtro o usar `?status=` equivale a todos los estados. Los valores admitidos son `pending`, `confirmed`, `on_the_way`, `delivered`, `rejected` y `cancelled`. Valores desconocidos o repetidos devuelven 400.
 
-    {
-      "delivery_address": "Av. Arce 2140, La Paz",
-      "notes": "Tocar el timbre 2B",
-      "items": [
-        { "name": "Hamburguesa Clásica", "quantity": 2, "unit_price": 35.0 },
-        { "name": "Papas Fritas", "quantity": 1, "unit_price": 15.0 }
-      ]
-    }
+```json
+{"orders":[{"id":10,"user_id":1,"delivery_address":"Av. Arce 2140","total_amount":85,"status":"pending","created_at":"2026-12-14 15:00:00"}]}
+```
 
-- **Reglas**: `delivery_address` es obligatoria, máximo **200 caracteres** (tras `trim`). `notes` es opcional, máximo **500 caracteres** (tras `trim`); si falta o queda vacía se guarda como `null`.
-- **Respuesta `201 Created`**:
+## Cambio de estado
 
-    {
-      "id": 10,
-      "user_id": 1,
-      "delivery_address": "Av. Arce 2140, La Paz",
-      "notes": "Tocar el timbre 2B",
-      "items": [
-        { "name": "Hamburguesa Clásica", "quantity": 2, "unit_price": 35.0 },
-        { "name": "Papas Fritas", "quantity": 1, "unit_price": 15.0 }
-      ],
-      "total_amount": 85.0,
-      "status": "pending",
-      "created_at": "2026-12-14T15:00:00.000Z",
-      "updated_at": "2026-12-14T15:00:00.000Z"
-    }
+Para confirmar el pedido anterior, el operador envía `PATCH /api/orders/10/status`.
 
-- **Errores**: `400` (sin ítems, más de 20 ítems, cantidades/precios inválidos, dirección vacía o dirección/notas que excedan 200/500 caracteres), `401`, `403` (si intenta crear un `operator`).
+```json
+{"status":"confirmed"}
+```
 
-### `GET /api/orders`
-- **Acceso**: `client` y `operator`.
-- **Query opcional**: `?status=pending` (`pending` | `confirmed` | `on_the_way` | `delivered` | `rejected` | `cancelled`).
-- **Comportamiento**:
-  - `client`: devuelve únicamente sus propios pedidos.
-  - `operator`: devuelve todos los pedidos del sistema.
-- **Respuesta `200 OK`**:
+Devuelve 200 con el objeto completo del detalle, `"status":"confirmed"` y `updated_at` recalculado a precisión de segundos. No hay otra ruta HTTP exclusiva de operador.
 
-    {
-      "orders": [
-        {
-          "id": 10,
-          "user_id": 1,
-          "delivery_address": "Av. Arce 2140, La Paz",
-          "total_amount": 85.0,
-          "status": "pending",
-          "created_at": "2026-12-14T15:00:00.000Z"
-        }
-      ]
-    }
+| Actor | Transiciones autorizadas |
+|---|---|
+| Cliente dueño | `pending → cancelled` |
+| Operador | `pending → confirmed`, `pending → rejected`, `confirmed → on_the_way`, `on_the_way → delivered` |
 
-- **Errores**: `400` (filtro `status` inválido), `401`.
+Después de autenticar, se comprueba existencia (404), propiedad (403), estado ausente, desconocido o repetido (400), destino ajeno al rol (403) y secuencia inválida (400), en ese orden. Los estados finales no admiten cambios. Ver [máquina de estados](dominio.md).
 
-### `GET /api/orders/:id`
-- **Acceso**: `client` (solo si es dueño del pedido) u `operator`.
-- **Respuesta `200 OK`**: Objeto completo del pedido (mismo formato que `POST /api/orders`).
-- **Errores**: `401`, `403` (si un `client` consulta el pedido de otro usuario), `404` (pedido no existe).
+## Errores comunes
 
-### `PATCH /api/orders/:id/status`
-- **Acceso**: `client` (solo `pending -> cancelled` en pedidos propios) u `operator` (`pending -> confirmed/rejected`, `confirmed -> on_the_way`, `on_the_way -> delivered`).
-- **Body**:
-
-    {
-      "status": "confirmed"
-    }
-
-- **Respuesta `200 OK`**: Objeto actualizado del pedido con el nuevo `status` y `updated_at`.
-- **Errores**:
-  - `400`: Estado desconocido o transición no permitida por la máquina de estados.
-  - `401`: Sin token válido.
-  - `403`: El rol no tiene permiso para esa transición o el pedido pertenece a otro cliente.
-  - `404`: Pedido no encontrado.
+Salvo la respuesta de salud, la API usa `{"error":"Descripción"}`. Un JWT ausente, inválido, alterado o vencido produce 401. También se usan 400 para JSON malformado, 404 para rutas inexistentes, 413 para JSON superior a 10 KiB y 500 genérico para fallos internos. La autenticación comparte una cuota por IP de 10 intentos cada 15 minutos por defecto. Al excederla devuelve 429 con cabeceras `RateLimit`. CORS solo publica cabeceras para orígenes habilitados.
