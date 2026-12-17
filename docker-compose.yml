@@ -5,6 +5,7 @@ services:
     image: delivery-app-backend:${IMAGE_TAG:-local}
     environment:
       NODE_ENV: production
+      TRUST_PROXY: nginx
       PORT: "3000"
       DB_PATH: /app/data/delivery.db
       JWT_SECRET: "${JWT_SECRET:?JWT_SECRET es obligatorio (32+ caracteres)}"

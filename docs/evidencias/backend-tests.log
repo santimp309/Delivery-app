@@ -1,0 +1,164 @@
+
+> delivery-app-backend@1.0.0 test
+> vitest run --reporter=verbose
+
+
+ RUN  v5.1.2 /home/josu/Escritorio/delivery-app/backend
+
+ ✓ tests/envValidators.test.js > rechaza secretos vacíos, con relleno o de tipo incorrecto ("                                ") 30ms
+ ✓ tests/envValidators.test.js > rechaza secretos vacíos, con relleno o de tipo incorrecto ("xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx ") 2ms
+ ✓ tests/envValidators.test.js > rechaza secretos vacíos, con relleno o de tipo incorrecto (null) 2ms
+ ✓ tests/envValidators.test.js > rechaza secretos vacíos, con relleno o de tipo incorrecto (123) 5ms
+ ✓ tests/envValidators.test.js > admite el límite exacto sin modificar el entorno 11ms
+ ✓ tests/envValidators.test.js > una configuración CORS vacía null no agrega orígenes 6ms
+ ✓ tests/envValidators.test.js > una configuración CORS vacía false no agrega orígenes 2ms
+ ✓ tests/envValidators.test.js > una configuración CORS vacía " , , " no agrega orígenes 2ms
+ ✓ tests/db.test.js > Database Layer (SQLite in-memory) > Migrations > creates users and orders tables with expected indexes 159ms
+ ✓ tests/db.test.js > Database Layer (SQLite in-memory) > Migrations > enforces role check constraint on users table 32ms
+ ✓ tests/db.test.js > Database Layer (SQLite in-memory) > Migrations > enforces unique email constraint on users table 28ms
+ ✓ tests/db.test.js > Database Layer (SQLite in-memory) > Migrations > enforces total_amount > 0 and status constraints on orders table 24ms
+ ✓ tests/orderService.test.js > Reglas de pedidos sin HTTP ni SQLite > normaliza textos y calcula centavos ignorando identidad y total del cuerpo 25ms
+ ✓ tests/orderService.test.js > Reglas de pedidos sin HTTP ni SQLite > rechaza un total fuera de rango para 0.001 8ms
+ ✓ tests/orderService.test.js > Reglas de pedidos sin HTTP ni SQLite > rechaza un total fuera de rango para 1.7976931348623157e+308 3ms
+ ✓ tests/orderService.test.js > Reglas de pedidos sin HTTP ni SQLite > limita el filtro del cliente a su identidad 4ms
+ ✓ tests/orderService.test.js > Reglas de pedidos sin HTTP ni SQLite > impide la transición de {"id":99,"role":"client"} a cancelled sin escribir 5ms
+ ✓ tests/orderService.test.js > Reglas de pedidos sin HTTP ni SQLite > impide la transición de {"id":5,"role":"client"} a confirmed sin escribir 2ms
+ ✓ tests/orderService.test.js > Reglas de pedidos sin HTTP ni SQLite > impide la transición de {"id":3,"role":"operator"} a delivered sin escribir 3ms
+ ✓ tests/orderService.test.js > Reglas de pedidos sin HTTP ni SQLite > impide la transición de {"id":3,"role":"operator"} a pending sin escribir 2ms
+ ✓ tests/orderService.test.js > Reglas de pedidos sin HTTP ni SQLite > permite que el dueño cancele un pedido pendiente 6ms
+ ✓ tests/health.test.js > GET /api/health > devuelve 200 al ejecutar la consulta real en SQLite 372ms
+ ✓ tests/health.test.js > GET /api/health > devuelve 503 sin detalles si falla la consulta aunque la conexión siga abierta 34ms
+ ✓ tests/health.test.js > GET /health > devuelve 200 al ejecutar la consulta real en SQLite 20ms
+ ✓ tests/health.test.js > GET /health > devuelve 503 sin detalles si falla la consulta aunque la conexión siga abierta 20ms
+ ✓ tests/authService.test.js > rechaza role="operator" antes de buscar o crear cuentas 42ms
+ ✓ tests/authService.test.js > rechaza role=null antes de buscar o crear cuentas 2ms
+ ✓ tests/authService.test.js > rechaza role=["operator"] antes de buscar o crear cuentas 2ms
+ ✓ tests/authService.test.js > el aprovisionamiento fuerza operador, usa bcrypt y devuelve solo el perfil 1491ms
+ ✓ tests/authService.test.js > un correo ocupado no permite promover una cuenta existente 5ms
+ ✓ tests/textValidators.test.js > detecta una etiqueta script en <script>alert(1)</script> 14ms
+ ✓ tests/textValidators.test.js > detecta una etiqueta script en antes <ScRiPt src="local"> 2ms
+ ✓ tests/textValidators.test.js > detecta una etiqueta script en </script> 1ms
+ ✓ tests/textValidators.test.js > conserva texto sin etiquetas script en JavaScript 2ms
+ ✓ tests/textValidators.test.js > conserva texto sin etiquetas script en precio < 10 2ms
+ ✓ tests/textValidators.test.js > conserva texto sin etiquetas script en A & B 1ms
+ ✓ tests/db.test.js > Database Layer (SQLite in-memory) > Migrations > enforces foreign key constraint on orders.user_id 21ms
+ ✓ tests/db.test.js > Database Layer (SQLite in-memory) > Seed > bloquea la semilla en producción incluso con contraseña 18ms
+ ✓ tests/db.test.js > Database Layer (SQLite in-memory) > Seed > exige una contraseña explícita para la demostración 11ms
+ ✓ tests/auth.test.js > POST /api/auth/register > registra un usuario y devuelve 201 con user y token sin password_hash 1283ms
+ ✓ tests/orders.test.js > POST /api/orders > crea un pedido válido en estado pending con el total calculado 61ms
+ ✓ tests/orders.test.js > POST /api/orders > ignora user_id, status y total_amount enviados en el body 27ms
+ ✓ tests/orders.test.js > POST /api/orders > redondea el total a 2 decimales 26ms
+ ✓ tests/orders.test.js > POST /api/orders > persiste items como JSON en SQLite y los devuelve deserializados 26ms
+ ✓ tests/orders.test.js > POST /api/orders > devuelve 403 cuando un operator intenta crear un pedido 23ms
+ ✓ tests/orders.test.js > POST /api/orders > devuelve 401 sin token 34ms
+ ✓ tests/security.test.js > Cabeceras de seguridad (helmet) > elimina X-Powered-By y añade X-Content-Type-Options: nosniff en GET /api/health 33ms
+ ✓ tests/security.test.js > Cabeceras de seguridad (helmet) > incluye Content-Security-Policy, X-Frame-Options y Referrer-Policy 25ms
+ ✓ tests/security.test.js > CORS restringido > no devuelve Access-Control-Allow-Origin para un origen no permitido 26ms
+ ✓ tests/orders.test.js > POST /api/orders > devuelve 400 cuando la dirección está vacía 24ms
+ ✓ tests/orders.test.js > POST /api/orders > devuelve 400 cuando faltan items o el array está vacío 42ms
+ ✓ tests/orders.test.js > POST /api/orders > devuelve 400 cuando un ítem no tiene nombre 18ms
+ ✓ tests/security.test.js > CORS restringido > permite el origen de desarrollo por defecto cuando CORS_ORIGIN no está definido 28ms
+ ✓ tests/security.test.js > CORS restringido > respeta la allowlist configurada en CORS_ORIGIN 42ms
+ ✓ tests/security.test.js > CORS restringido > en producción sin orígenes configurados tampoco autoriza Vite 24ms
+ ✓ tests/security.test.js > CORS restringido > parseCorsOrigins separa, limpia espacios y descarta entradas vacías 7ms
+ ✓ tests/orders.test.js > POST /api/orders > devuelve 400 cuando la cantidad es 0, negativa o no entera 43ms
+ ✓ tests/orders.test.js > POST /api/orders > devuelve 400 cuando el precio unitario es 0, negativo o no numérico 73ms
+ ✓ tests/orders.test.js > POST /api/orders - límite máximo de ítems > acepta un pedido con exactamente 20 ítems 21ms
+ ✓ tests/security.test.js > Límite de tamaño del body (DoS) > responde 413 cuando el JSON supera 10kb 74ms
+ ✓ tests/security.test.js > Límite de tamaño del body (DoS) > responde 413 con { error } genérico sin exponer detalles del parser 23ms
+ ✓ tests/security.test.js > SE-02 Anti-IDOR en pedidos > cliente A recibe 403 al consultar un pedido de B 49ms
+ ✓ tests/orders.test.js > POST /api/orders - límite máximo de ítems > devuelve 400 cuando el pedido supera los 20 ítems 16ms
+ ✓ tests/orders.test.js > POST /api/orders - límite máximo de ítems > no persiste el pedido rechazado por superar el límite de ítems 14ms
+ ✓ tests/orders.test.js > POST /api/orders - límites de longitud de dirección y notas > acepta una dirección de entrega con exactamente 200 caracteres 14ms
+ ✓ tests/orders.test.js > POST /api/orders - límites de longitud de dirección y notas > devuelve 400 cuando la dirección de entrega supera los 200 caracteres 11ms
+ ✓ tests/orders.test.js > POST /api/orders - límites de longitud de dirección y notas > valida la longitud de la dirección después de aplicar trim 16ms
+ ✓ tests/orders.test.js > POST /api/orders - límites de longitud de dirección y notas > acepta notas con exactamente 500 caracteres 14ms
+ ✓ tests/orders.test.js > POST /api/orders - límites de longitud de dirección y notas > devuelve 400 cuando las notas superan los 500 caracteres 13ms
+ ✓ tests/security.test.js > SE-02 Anti-IDOR en pedidos > cliente A recibe 403 al modificar un pedido de B 32ms
+ ✓ tests/security.test.js > SE-02 Anti-IDOR en pedidos > un operator recibe 200 al consultar el pedido de cualquier client (control positivo) 31ms
+ ✓ tests/security.test.js > SE-02 Escalación de privilegios vertical (roles) > rechaza el registro público de un operador sin crear cuenta ni emitir JWT 31ms
+ ✓ tests/orders.test.js > POST /api/orders - límites de longitud de dirección y notas > valida la longitud de las notas después de aplicar trim 21ms
+ ✓ tests/orders.test.js > POST /api/orders - límites de longitud de dirección y notas > persiste notes como null cuando no se envían 13ms
+ ✓ tests/orders.test.js > POST /api/orders - límites de longitud de dirección y notas > persiste notes como null cuando solo se envían espacios 13ms
+ ✓ tests/orders.test.js > GET /api/orders > un client solo ve sus propios pedidos 41ms
+ ✓ tests/security.test.js > SE-02 Escalación de privilegios vertical (roles) > cliente recibe 403 en la operación exclusiva del operador PATCH a confirmed 29ms
+ ✓ tests/security.test.js > SE-02 Escalación de privilegios vertical (roles) > un client recibe 403 al intentar marcar su pedido como delivered 30ms
+ ✓ tests/security.test.js > SE-02 Escalación de privilegios vertical (roles) > un operator recibe 403 al intentar crear un pedido 12ms
+ ✓ tests/security.test.js > SE-01 JWT manipulado, expirado o con algoritmo inválido > limita los JWT de registro y login a 15 minutos 2ms
+ ✓ tests/security.test.js > SE-01 JWT manipulado, expirado o con algoritmo inválido > rechaza un token firmado sin expiración 12ms
+ ✓ tests/security.test.js > SE-01 JWT manipulado, expirado o con algoritmo inválido > rechaza con 401 un token con payload alterado (role operator) y firma original 11ms
+ ✓ tests/security.test.js > SE-01 JWT manipulado, expirado o con algoritmo inválido > rechaza con 401 un token expirado 13ms
+ ✓ tests/auth.test.js > POST /api/auth/register > normaliza el email a minúsculas 574ms
+ ✓ tests/orders.test.js > GET /api/orders > un operator ve todos los pedidos 39ms
+ ✓ tests/orders.test.js > GET /api/orders > un operator puede filtrar por status 56ms
+ ✓ tests/orders.test.js > GET /api/orders > un client filtra dentro de sus propios pedidos 51ms
+ ✓ tests/orders.test.js > GET /api/orders > devuelve 400 cuando el filtro status es inválido 12ms
+ ✓ tests/orders.test.js > GET /api/orders > devuelve 401 sin token 12ms
+ ✓ tests/orders.test.js > GET /api/orders > devuelve el resumen sin items, notes ni updated_at 25ms
+ ✓ tests/db.test.js > Database Layer (SQLite in-memory) > Seed > seeds the initial client and operator correctly 3606ms
+ ✓ tests/db.test.js > Database Layer (SQLite in-memory) > Seed > is idempotent when executed multiple times 1976ms
+ ✓ tests/orders.test.js > GET /api/orders/:id > devuelve 200 al client dueño del pedido 56ms
+ ✓ tests/orders.test.js > GET /api/orders/:id > devuelve 200 a un operator 23ms
+ ✓ tests/orders.test.js > GET /api/orders/:id > devuelve 403 cuando un client consulta el pedido de otro 23ms
+ ✓ tests/orders.test.js > GET /api/orders/:id > devuelve 404 cuando el pedido no existe 13ms
+ ✓ tests/orders.test.js > GET /api/orders/:id > devuelve 404 cuando el id no es numérico 12ms
+ ✓ tests/orders.test.js > GET /api/orders/:id > devuelve 401 sin token 20ms
+ ✓ tests/orders.test.js > PATCH /api/orders/:id/status - transiciones válidas > operator: pending -> confirmed 25ms
+ ✓ tests/orders.test.js > PATCH /api/orders/:id/status - transiciones válidas > operator: pending -> rejected 25ms
+ ✓ tests/orders.test.js > PATCH /api/orders/:id/status - transiciones válidas > operator: confirmed -> on_the_way 36ms
+ ✓ tests/orders.test.js > PATCH /api/orders/:id/status - transiciones válidas > operator: on_the_way -> delivered 65ms
+ ✓ tests/orders.test.js > PATCH /api/orders/:id/status - transiciones válidas > client dueño: pending -> cancelled 31ms
+ ✓ tests/orders.test.js > PATCH /api/orders/:id/status - transiciones inválidas (400) > operator: pending -> on_the_way (salto de estado) 23ms
+ ✓ tests/orders.test.js > PATCH /api/orders/:id/status - transiciones inválidas (400) > operator: confirmed -> rejected 34ms
+ ✓ tests/auth.test.js > POST /api/auth/register > usa el rol client por defecto cuando no se envía role 536ms
+ ✓ tests/security.test.js > SE-01 JWT manipulado, expirado o con algoritmo inválido > rechaza con 401 un token con alg "none" 14ms
+ ✓ tests/security.test.js > SE-01 JWT manipulado, expirado o con algoritmo inválido > rechaza con 401 un token firmado con otro secreto 13ms
+ ✓ tests/security.test.js > SE-01 JWT manipulado, expirado o con algoritmo inválido > rechaza con 401 un token con formato inválido 11ms
+ ✓ tests/security.test.js > Validación de JWT_SECRET al arranque > assertValidJwtSecret lanza error si JWT_SECRET falta fuera de test 7ms
+ ✓ tests/security.test.js > Validación de JWT_SECRET al arranque > assertValidJwtSecret lanza error si JWT_SECRET tiene menos de 32 caracteres 2ms
+ ✓ tests/security.test.js > Validación de JWT_SECRET al arranque > assertValidJwtSecret acepta un secreto de 32+ caracteres 2ms
+ ✓ tests/security.test.js > Validación de JWT_SECRET al arranque > assertValidJwtSecret no valida en NODE_ENV=test 1ms
+ ✓ tests/security.test.js > No fuga de información en errores > responde 500 genérico sin stack ni mensajes de SQLite ante un error interno simulado 18ms
+ ✓ tests/security.test.js > No fuga de información en errores > responde 400 genérico ante un JSON malformado sin detalle del parser 13ms
+ ✓ tests/security.test.js > SE-03 Inyección SQL > no permite bypass de login con email de inyección 14ms
+ ✓ tests/orders.test.js > PATCH /api/orders/:id/status - transiciones inválidas (400) > operator: on_the_way -> confirmed (retroceso) 49ms
+ ✓ tests/auth.test.js > POST /api/auth/register > devuelve 409 cuando el email ya está registrado 522ms
+ ✓ tests/auth.test.js > POST /api/auth/register > devuelve 400 cuando faltan campos obligatorios 18ms
+ ✓ tests/auth.test.js > POST /api/auth/register > devuelve 400 cuando el password tiene menos de 8 caracteres 18ms
+ ✓ tests/auth.test.js > POST /api/auth/register > devuelve 400 cuando el rol es inválido 17ms
+ ✓ tests/auth.test.js > POST /api/auth/register > devuelve 400 cuando el email tiene formato inválido 34ms
+ ✓ tests/security.test.js > SE-03 Inyección SQL > no permite bypass de login con password de inyección y email válido 478ms
+ ✓ tests/security.test.js > SE-03 Inyección SQL > rechaza filtros de estado con payload de inyección (400) 23ms
+ ✓ tests/security.test.js > SE-03 Inyección SQL > rechaza ids no numéricos con payload de inyección (404) 14ms
+ ✓ tests/security.test.js > SE-03 Inyección SQL > mantiene la tabla users intacta tras los intentos 26ms
+ ✓ tests/security.test.js > SE-03 XSS > rechaza script en pedido con 400 sin persistir ni reflejar el contenido {"delivery_address":"<ScRiPt>alert(1)</ScRiPt>"} 15ms
+ ✓ tests/security.test.js > SE-03 XSS > rechaza script en pedido con 400 sin persistir ni reflejar el contenido {"notes":"<script>alert(1)</script>"} 14ms
+ ✓ tests/orders.test.js > PATCH /api/orders/:id/status - transiciones inválidas (400) > operator: delivered -> on_the_way (estado final) 73ms
+ ✓ tests/orders.test.js > PATCH /api/orders/:id/status - transiciones inválidas (400) > client dueño: confirmed -> cancelled (cancelación tardía) 44ms
+ ✓ tests/orders.test.js > PATCH /api/orders/:id/status - transiciones inválidas (400) > devuelve 400 cuando el estado es el mismo (no-op) 30ms
+ ✓ tests/orders.test.js > PATCH /api/orders/:id/status - transiciones inválidas (400) > devuelve 400 cuando el estado solicitado es desconocido 25ms
+ ✓ tests/security.test.js > SE-03 XSS > rechaza script en pedido con 400 sin persistir ni reflejar el contenido {"items":[{"name":"<ScRiPt>alert(1)</ScRiPt>","quantity":1,"unit_price":5}]} 20ms
+ ✓ tests/security.test.js > SE-03 XSS > rechaza script en el nombre de registro sin devolver 500 ni credenciales 11ms
+ ✓ tests/security.test.js > Rate limiting en /api/auth > devuelve 429 con { error } al superar el límite configurado 44ms
+ ✓ tests/security.test.js > Rate limiting en /api/auth > incluye cabeceras RateLimit (draft-7) en la respuesta 429 44ms
+ ✓ tests/orders.test.js > PATCH /api/orders/:id/status - transiciones inválidas (400) > devuelve 400 al intentar cambiar un pedido cancelled 39ms
+ ✓ tests/orders.test.js > PATCH /api/orders/:id/status - permisos (403) > client no puede confirmar un pedido 35ms
+ ✓ tests/orders.test.js > PATCH /api/orders/:id/status - permisos (403) > operator no puede cancelar un pedido 29ms
+ ✓ tests/orders.test.js > PATCH /api/orders/:id/status - permisos (403) > client B no puede cancelar el pedido de client A 29ms
+ ✓ tests/orders.test.js > PATCH /api/orders/:id/status - permisos (403) > el control de propiedad tiene prioridad sobre la validación de estado 35ms
+ ✓ tests/orders.test.js > PATCH /api/orders/:id/status - no encontrado / no autenticado > devuelve 404 cuando el pedido no existe 17ms
+ ✓ tests/orders.test.js > PATCH /api/orders/:id/status - no encontrado / no autenticado > devuelve 401 sin token 32ms
+ ✓ tests/auth.test.js > POST /api/auth/login > devuelve 200 con user y token cuando las credenciales son válidas 919ms
+ ✓ tests/auth.test.js > POST /api/auth/login > devuelve 401 cuando el password es incorrecto 759ms
+ ✓ tests/auth.test.js > POST /api/auth/login > devuelve 401 cuando el email no existe 393ms
+ ✓ tests/auth.test.js > POST /api/auth/login > devuelve 400 cuando los campos están vacíos 400ms
+ ✓ tests/auth.test.js > Auth middleware > devuelve 401 cuando falta el token 13ms
+ ✓ tests/auth.test.js > Auth middleware > devuelve 401 cuando el token es inválido 13ms
+ ✓ tests/auth.test.js > Auth middleware > permite el acceso con un token válido y adjunta el usuario al request 429ms
+ ✓ tests/auth.test.js > Auth middleware > devuelve 403 cuando el rol no está autorizado 401ms
+ ✓ tests/auth.test.js > Auth middleware > permite el acceso a la ruta restringida cuando el rol está autorizado 752ms
+
+ Test Files  9 passed (9)
+      Tests  152 passed (152)
+   Start at  23:53:39
+   Duration  13.75s (tests 56%, import 38%, transform 5%, worker 1%)

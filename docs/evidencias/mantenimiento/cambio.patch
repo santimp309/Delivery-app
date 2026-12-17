@@ -1,0 +1,41 @@
+diff --git a/docs/mantenimiento-fecha.md b/docs/mantenimiento-fecha.md
+new file mode 100644
+index 0000000..64b775f
+--- /dev/null
++++ b/docs/mantenimiento-fecha.md
+@@ -0,0 +1,5 @@
++# Simulación interna de mantenimiento de fechas
++
++Ante una fecha ausente o ilegible, mostrar el marcador de fecha vacía (—) en listas y detalle para que un valor irregular no interrumpa el panel. Mantener la conversión de SQLite UTC a hora local. El contrato REST y el esquema siguen iguales.
++
++El cambio afecta a `frontend/src/utils/orders.js`. Desde `frontend`, ejecutar `npm test -- tests/formatDateInvalid.test.js`, `npm test` y `npm run build`. Comparar el caso ilegible y una hora UTC conocida. Revisión cruzada pendiente.
+diff --git a/frontend/src/utils/orders.js b/frontend/src/utils/orders.js
+index 2410321..250c50f 100644
+--- a/frontend/src/utils/orders.js
++++ b/frontend/src/utils/orders.js
+@@ -45,5 +45,6 @@ export function formatDate(value) {
+     return EMPTY_DATE_LABEL
+   }
+
+-  return DATE_FORMAT.format(new Date(normalizeSqliteDate(value)))
++  const date = new Date(normalizeSqliteDate(value))
++  return Number.isNaN(date.getTime()) ? EMPTY_DATE_LABEL : DATE_FORMAT.format(date)
+ }
+diff --git a/frontend/tests/formatDateInvalid.test.js b/frontend/tests/formatDateInvalid.test.js
+new file mode 100644
+index 0000000..ee40989
+--- /dev/null
++++ b/frontend/tests/formatDateInvalid.test.js
+@@ -0,0 +1,12 @@
++import { expect, it } from 'vitest'
++import { formatDate } from '../src/utils/orders'
++
++it('una fecha ilegible del pedido usa el mismo marcador que una ausente', () => {
++  expect(formatDate('sin-fecha')).toBe('—')
++  expect(formatDate(null)).toBe('—')
++})
++
++it('sigue mostrando la hora UTC válida de SQLite en el reloj local', () => {
++  const clock = new Intl.DateTimeFormat('es-BO', { dateStyle: 'medium', timeStyle: 'short' })
++  expect(formatDate('2026-12-14 15:00:00')).toBe(clock.format(new Date('2026-12-14T15:00:00Z')))
++})

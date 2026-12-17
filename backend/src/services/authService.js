@@ -1,21 +1,26 @@
+import { randomBytes } from 'node:crypto';
+import { containsScriptTag } from '../utils/textValidators.js';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import * as userModel from '../models/userModel.js';
 
 const BCRYPT_SALT_ROUNDS = 10;
 const MIN_PASSWORD_LENGTH = 8;
-const TOKEN_EXPIRATION = '1d';
+const TOKEN_EXPIRATION = '15m';
 const JWT_ALGORITHM = 'HS256';
-const DEFAULT_ROLE = 'client';
-const VALID_ROLES = new Set(['client', 'operator']);
+const CLIENT_ROLE = 'client';
+const OPERATOR_ROLE = 'operator';
+const VALID_ROLES = new Set([CLIENT_ROLE, OPERATOR_ROLE]);
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const TEST_JWT_SECRET = 'test-jwt-secret';
+const TEST_KEY_BYTES = 32;
+const TEST_JWT_SECRET = process.env.NODE_ENV === 'test' ? randomBytes(TEST_KEY_BYTES) : null;
 const UNIQUE_CONSTRAINT_CODE = 'SQLITE_CONSTRAINT_UNIQUE';
 
 const ERROR_MESSAGES = {
   requiredField: (field) => `El campo ${field} es obligatorio`,
   invalidEmail: 'El formato del email es inválido',
-  invalidRole: 'El rol debe ser client u operator',
+  invalidRole: 'El registro público solo admite el rol client',
+  invalidName: 'El nombre no puede contener etiquetas script',
   shortPassword: `La contraseña debe tener al menos ${MIN_PASSWORD_LENGTH} caracteres`,
   duplicateEmail: 'El correo electrónico ya está registrado',
   invalidCredentials: 'Credenciales inválidas',
@@ -25,6 +30,7 @@ const ERROR_MESSAGES = {
 const HTTP_STATUS = {
   badRequest: 400,
   unauthorized: 401,
+  forbidden: 403,
   conflict: 409,
 };
 
@@ -84,24 +90,31 @@ export function verifyToken(token) {
   const secret = getJwtSecret();
 
   try {
-    return jwt.verify(token, secret, { algorithms: [JWT_ALGORITHM] });
+    const claims = jwt.verify(token, secret, {
+      algorithms: [JWT_ALGORITHM],
+      maxAge: TOKEN_EXPIRATION,
+    });
+    const hasValidId = Number.isSafeInteger(claims.id) && claims.id > 0;
+    if (hasValidId && VALID_ROLES.has(claims.role) && Number.isInteger(claims.exp)) {
+      return claims;
+    }
   } catch {
-    throw new AuthError(ERROR_MESSAGES.invalidToken, HTTP_STATUS.unauthorized);
+    // Unificar los errores de firma y de expiración con los de campos inválidos.
   }
+  throw new AuthError(ERROR_MESSAGES.invalidToken, HTTP_STATUS.unauthorized);
 }
 
-export function register(payload = {}) {
+function createAccount(payload, role) {
   const name = assertRequiredString(payload.name, 'name');
   const email = normalizeEmail(assertRequiredString(payload.email, 'email'));
   const password = assertRequiredString(payload.password, 'password');
-  const role = payload.role ?? DEFAULT_ROLE;
 
-  if (!EMAIL_PATTERN.test(email)) {
+  if (!EMAIL_PATTERN.test(email) || containsScriptTag(email)) {
     throw new AuthError(ERROR_MESSAGES.invalidEmail, HTTP_STATUS.badRequest);
   }
 
-  if (!VALID_ROLES.has(role)) {
-    throw new AuthError(ERROR_MESSAGES.invalidRole, HTTP_STATUS.badRequest);
+  if (containsScriptTag(name)) {
+    throw new AuthError(ERROR_MESSAGES.invalidName, HTTP_STATUS.badRequest);
   }
 
   if (password.length < MIN_PASSWORD_LENGTH) {
@@ -125,8 +138,24 @@ export function register(payload = {}) {
     throw error;
   }
 
-  const publicUser = toPublicUser(createdUser);
-  return { user: publicUser, token: signToken(publicUser) };
+  return toPublicUser(createdUser);
+}
+
+export function register(payload = {}) {
+  if (payload.role === OPERATOR_ROLE) {
+    throw new AuthError(ERROR_MESSAGES.invalidRole, HTTP_STATUS.forbidden);
+  }
+  if (payload.role !== undefined && payload.role !== CLIENT_ROLE) {
+    throw new AuthError(ERROR_MESSAGES.invalidRole, HTTP_STATUS.badRequest);
+  }
+
+  const user = createAccount(payload, CLIENT_ROLE);
+  return { user, token: signToken(user) };
+}
+
+// Uso exclusivo de la CLI local y de fixtures controlados.
+export function provisionOperator(payload) {
+  return createAccount(payload, OPERATOR_ROLE);
 }
 
 export function login(payload = {}) {

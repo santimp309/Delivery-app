@@ -1,0 +1,6 @@
+74f79276076a3cee70ee15fd6e1819eefbdc578a fix(frontend): mostrar marcador para fecha ilegible en simulación interna
+
+ docs/mantenimiento-fecha.md              |  5 +++++
+ frontend/src/utils/orders.js             |  3 ++-
+ frontend/tests/formatDateInvalid.test.js | 12 ++++++++++++
+ 3 files changed, 19 insertions(+), 1 deletion(-)

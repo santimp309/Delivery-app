@@ -1,0 +1,19 @@
+ × tests/db.test.js > Database Layer (SQLite in-memory) > Seed > seeds the initial client and operator correctly 6946ms
+ FAIL  tests/db.test.js > Database Layer (SQLite in-memory) > Seed > seeds the initial client and operator correctly
+TestTimeoutError: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ tests/db.test.js:107:5
+    105|     });
+    106|
+    107|     it('seeds the initial client and operator correctly', () => {
+       |     ^
+    108|       runSeed(testDb, DEMO_PASSWORD);
+    109|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 8 passed (9)
+      Tests  1 failed | 151 passed (152)
+   Start at  23:52:52
+   Duration  27.03s (tests 53%, import 30%, transform 16%, worker 1%)

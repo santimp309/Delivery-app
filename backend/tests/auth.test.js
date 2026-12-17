@@ -1,3 +1,4 @@
+import { provisionOperator } from '../src/services/authService.js';
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
 import request from 'supertest';
 import express from 'express';
@@ -203,7 +204,9 @@ describe('Auth middleware', () => {
   });
 
   it('permite el acceso a la ruta restringida cuando el rol está autorizado', async () => {
-    const { body } = await registerUser(OPERATOR_USER);
+    provisionOperator(OPERATOR_USER);
+    const { body } = await loginUser(OPERATOR_USER).expect(200);
+    expect(body.user.role).toBe('operator');
 
     const response = await request(protectedApp)
       .get(OPERATOR_ONLY_PATH)

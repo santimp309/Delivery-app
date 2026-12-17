@@ -1,0 +1,70 @@
+name: Docker and GHCR
+
+on:
+  workflow_call:
+
+# Hereda los permisos del job llamador. CI concede packages: write solo para push.
+
+jobs:
+  images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      IMAGE_TAG: ${{ github.sha }}
+      CORS_ORIGIN: http://localhost:8080
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate release and select tags
+        id: release
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" != push ]]; then exit 0; fi
+          if [[ "$GITHUB_REF" == refs/heads/main ]]; then
+            tag=latest
+          elif [[ "$GITHUB_REF" =~ ^refs/tags/v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+            tag="$GITHUB_REF_NAME"
+          else
+            echo "::error::Solo main o versiones vMAJOR.MINOR.PATCH de main"
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "repository=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+      - name: Build both images and smoke test the stack
+        shell: bash
+        run: |
+          set -euo pipefail
+          JWT_SECRET=$(openssl rand -hex 32)
+          export JWT_SECRET
+          trap 'docker compose down --volumes' EXIT
+          docker compose -f docker-compose.yml -f docker-compose.prod.yml config --quiet
+          docker compose build backend frontend
+          docker compose up --no-build --wait --wait-timeout 150
+          curl -fsS http://localhost:8080/health | grep -F '"database":"connected"'
+          curl -fsS http://localhost:8080/api/health | grep -F '"status":"ok"'
+      - name: Authenticate with GHCR
+        if: github.event_name == 'push' && steps.release.outputs.tag != ''
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Push verified images by SHA and release tag
+        if: github.event_name == 'push' && steps.release.outputs.tag != ''
+        env:
+          REPOSITORY: ${{ steps.release.outputs.repository }}
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for tag in "$GITHUB_SHA" "$RELEASE_TAG"; do
+            for service in backend frontend; do
+              image="$REPOSITORY-$service:$tag"
+              docker tag "delivery-app-$service:$IMAGE_TAG" "$image"
+              docker push "$image"
+            done
+          done

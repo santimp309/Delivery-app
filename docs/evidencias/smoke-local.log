@@ -1,0 +1,12 @@
+Alta local mediante CLI completada.
+GET /health 200
+GET /api/health 200
+POST /api/auth/register 403
+POST /api/auth/register 201
+POST /api/auth/login 200
+POST /api/orders 201
+PATCH /api/orders/1/status 403
+PATCH /api/orders/1/status 200
+GET /api/orders 200
+Copia SQLite reabierta, integridad ok y pedido confirmado presente.
+GET /health 503

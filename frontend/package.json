@@ -20,5 +20,13 @@
     "jsdom": "^26.0.0",
     "vite": "^6.0.0",
     "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "js-beautify": {
+      "glob": "^15.0.5",
+      "editorconfig": {
+        "minimatch": "^11.0.13"
+      }
+    }
   }
 }

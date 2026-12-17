@@ -1,0 +1,27 @@
+title = "DeliveryApp"
+[extend]
+useDefault = true
+
+[[rules]]
+id = "delivery-jwt-secret"
+description = "Clave JWT literal en configuración o código"
+regex = '''(?i)\bjwt_secret\b["']?[ \t]*[:=][ \t]*["']?([a-z0-9_+/.=-]{12,})'''
+secretGroup = 1
+
+[[rules.allowlists]]
+description = "Solo el marcador literal del ejemplo histórico"
+condition = "AND"
+paths = ['''^backend/\.env\.example$''']
+regexes = ['''^cambia_este_valor_por_un_secreto_aleatorio_de_minimo_32_caracteres$''']
+
+[[rules.allowlists]]
+description = "Marcador inicial únicamente en la plantilla del commit de SQLite"
+condition = "AND"
+commits = ["b0b11029c0e749c2874e986ab72dd4c2ac0b4707"]
+paths = ['''^backend/\.env\.example$''']
+
+[[rules.allowlists]]
+description = "Valor inválido que ejercita el rechazo por longitud"
+condition = "AND"
+paths = ['''^backend/tests/security\.test\.js$''']
+regexes = ['''^secreto-corto$''']

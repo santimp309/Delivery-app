@@ -1,0 +1,30 @@
+
+> delivery-app-frontend@0.0.0 test
+> vitest run tests/formatDateInvalid.test.js
+
+
+ RUN  v5.1.2 /tmp/delivery-qa.441jY5jb/maintenance/frontend
+
+ ❯ tests/formatDateInvalid.test.js (2 tests | 1 failed) 52ms
+   × una fecha ilegible del pedido usa el mismo marcador que una ausente 36ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/formatDateInvalid.test.js > una fecha ilegible del pedido usa el mismo marcador que una ausente
+RangeError: Invalid time value
+ ❯ formatDate src/utils/orders.js:48:22
+     46|   }
+     47|
+     48|   return DATE_FORMAT.format(new Date(normalizeSqliteDate(value)))
+       |                      ^
+     49| }
+     50|
+ ❯ tests/formatDateInvalid.test.js:5:20
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 1 passed (2)
+   Start at  23:50:15
+   Duration  3.49s (environment 81%, transform 8%, import 6%, tests 2%, setup 2%, worker 1%)

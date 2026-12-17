@@ -1,151 +1,84 @@
-# Plan de Aseguramiento de Calidad (QA) — DeliveryApp
+# Plan de QA y bitácora de defectos
 
-## 1. Propósito y alcance
+## Riesgos y estrategia
 
-Este plan define cómo se asegura la calidad de DeliveryApp: API en Node.js + Express + better-sqlite3 (`backend/`) y SPA en Vue 3 + Vite + Pinia (`frontend/`).
+Priorizamos pérdida de aislamiento entre clientes, elevación de privilegios, estados imposibles, importes incorrectos, credenciales y disponibilidad. La pirámide deseada usa pruebas unitarias rápidas en la base, integración de API y componentes en el medio y humo sobre el sistema ejecutable en la cima. Hoy predominan las pruebas HTTP del backend.
 
-- **Cubre**: pruebas automatizadas de backend y frontend, flujo TDD, criterios de aceptación y estrategia de regresión.
-- **No cubre**: infraestructura de despliegue, monitoreo en producción ni pruebas de carga.
-- **Principios**: desarrollo guiado por pruebas (TDD), separación de capas según `AGENTS.md` y contrato de API como fuente de verdad (`docs/api.md`).
+- **Base.** Vitest aísla servicios con modelos simulados, validadores puros, fechas, moneda, Pinia y guards. Verificar tanto valores como ausencia de escrituras en rechazos.
+- **Integración.** Supertest usa Express y better-sqlite3 en memoria. Se cubren rutas, persistencia y SE-01/02/03. Vue Test Utils monta componentes en jsdom y valida texto, clases, eventos y navegación.
+- **Humo.** [Script local](../scripts/smoke-local.mjs) con puerto del sistema, base temporal en disco, CLI, autenticación, pedidos, respaldo y conexión cerrada. El workflow [Docker](../.github/workflows/docker.yml) exige salud de Compose y consulta ambos endpoints antes de publicar.
 
-## 2. Estrategia general y pirámide de pruebas
+## Aislamiento y convenciones
 
-La pirámide prioriza muchas pruebas unitarias rápidas, menos pruebas de integración y pocas de humo end-to-end.
+Usar preparación, acción y aserción. Nombres descriptivos, datos ficticios y constantes para límites. Vitest fija `NODE_ENV=test`, se omite dotenv y `connection.js` fuerza `:memory:`. Migrar antes de sembrar. En integración crear clientes por HTTP y operadores por `provisionOperator` seguido de login real. En pedidos y seguridad limpiar pedidos y usuarios antes de crear cuentas y vaciar pedidos en cada caso. En autenticación limpiar usuarios por caso. Cerrar conexiones propias y restaurar espías y variables. Activar explícitamente el limitador en los casos 429.
 
-### 2.1 Unitarias (base)
+En unitarias usar `vi.mock` para la dependencia de la capa inferior y reiniciar dobles por caso. En Vue usar Pinia nueva, `tests/setup.js` para almacenamiento simulado, historial en memoria, `fetch` simulado y reloj controlado para vencimientos. Ningún test depende de un servicio remoto o credenciales reales.
 
-Prueban una pieza aislada, con dependencias externas simuladas o en memoria:
+## Inventario verificado
 
-- Servicios de negocio puros (validaciones, cálculo de totales, máquina de estados) sin `req`/`res` de Express.
-- Stores de Pinia con servicios HTTP mockeados (`vi.mock`).
-- Guards de navegación del router.
-- Capa de datos con SQLite `:memory:` (migraciones, constraints, semilla).
+Resultados de [instalación, suites, build y auditorías](evidencias/suites-build-audit.log) en Node 22.24.0, npm 10.9.9 y Vitest 5.1.2. **201 de 201 pruebas en 17 archivos**. El [detalle de backend](evidencias/backend-tests.log) y el [de frontend](evidencias/frontend-tests.log) se obtuvieron con `npm test -- --reporter=verbose`.
 
-### 2.2 Integración (medio)
+| Archivo en backend/tests | Tipo y cobertura | Casos |
+|---|---|---:|
+| [auth.test.js](../backend/tests/auth.test.js) | HTTP y middleware, alta, login, identidad y rol | 17 |
+| [authService.test.js](../backend/tests/authService.test.js) | Servicio, roles, perfil seguro y duplicados | 5 |
+| [db.test.js](../backend/tests/db.test.js) | Esquema, restricciones, semilla y bloqueo en producción | 9 |
+| [envValidators.test.js](../backend/tests/envValidators.test.js) | Límites del secreto y orígenes vacíos | 8 |
+| [health.test.js](../backend/tests/health.test.js) | Consulta y fallo en ambas rutas | 4 |
+| [orderService.test.js](../backend/tests/orderService.test.js) | Total, normalización, permisos y secuencias sin SQLite | 9 |
+| [orders.test.js](../backend/tests/orders.test.js) | API completa, filtros, límites, propiedad y máquina de estados | 54 |
+| [security.test.js](../backend/tests/security.test.js) | SE-01/02/03, CORS, cabeceras, cuota, errores, secreto y payload | 40 |
+| [textValidators.test.js](../backend/tests/textValidators.test.js) | Etiquetas script y texto permitido | 6 |
+| **Backend** | **9 archivos** | **152** |
 
-Prueban la API HTTP completa contra la app real con SQLite en memoria (`NODE_ENV=test` fuerza `:memory:` en `backend/src/db/connection.js`), usando Supertest:
+| Archivo en frontend/tests | Tipo y cobertura | Casos |
+|---|---|---:|
+| [authStore.test.js](../frontend/tests/authStore.test.js) | Sesión y persistencia Pinia | 8 |
+| [orderStore.test.js](../frontend/tests/orderStore.test.js) | Listado, filtros, selección, mutaciones y errores | 13 |
+| [router.test.js](../frontend/tests/router.test.js) | Guards de acceso, rol y redirección | 8 |
+| [session.test.js](../frontend/tests/session.test.js) | Vencimiento, 401, carreras entre sesiones | 5 |
+| [ordersUtils.test.js](../frontend/tests/ordersUtils.test.js) | UTC, ISO, ausencia de fecha y BOB | 3 |
+| [OrderStatusBadge.test.js](../frontend/tests/OrderStatusBadge.test.js) | Seis estados y texto desconocido | 7 |
+| [OrderDetailPanel.test.js](../frontend/tests/OrderDetailPanel.test.js) | Detalle, campos vacíos, eventos y XSS | 4 |
+| [RegisterView.test.js](../frontend/tests/RegisterView.test.js) | Formulario y payload sin rol | 1 |
+| **Frontend** | **8 archivos de prueba más setup.js de soporte** | **49** |
 
-- Contratos de request/response de cada endpoint de `docs/api.md`.
-- Autenticación JWT, autorización por rol y control anti-IDOR.
-- Transiciones de estado válidas e inválidas y códigos HTTP (400/401/403/404/409).
-
-### 2.3 Humo (cima)
-
-Verificación mínima de que el sistema arranca y responde tras un cambio o despliegue:
-
-- `GET /api/health` responde `200` con `{ status: "ok", database: "connected" }`.
-- Login con usuarios semilla (`npm run seed`).
-- Creación de un pedido básico y consulta del listado.
-- `cd frontend && npm run build` termina sin errores.
-
-Estado actual: no existe aún una suite automática de humo; es una brecha conocida (ver 3.3).
-
-## 3. Inventario de suites actuales
-
-### 3.1 Backend (`backend/tests/`, Vitest + Supertest)
-
-| Archivo | Tipo | Cobertura funcional | Casos |
-|---|---|---|---|
-| `auth.test.js` | Integración + unitaria de middleware | Registro, login, middleware `authenticate`/`authorize` (JWT y roles) | 17 |
-| `orders.test.js` | Integración | `POST`/`GET`/`GET :id`/`PATCH status` de pedidos: validaciones, cálculo de total, anti-IDOR, máquina de estados, permisos, 400/401/403/404 | 43 |
-| `db.test.js` | Unitaria (capa de datos) | Migraciones, constraints (`role`, email único, `total_amount > 0`, status, FK) y seed idempotente | 7 |
-
-### 3.2 Frontend (`frontend/tests/`, Vitest + jsdom)
-
-| Archivo | Tipo | Cobertura funcional | Casos |
-|---|---|---|---|
-| `orderStore.test.js` | Unitaria (Pinia) | Estado inicial, listado con filtro, detalle, creación, cambio de estado y manejo de errores | 13 |
-| `authStore.test.js` | Unitaria (Pinia) | Login/logout, restauración desde `localStorage`, usuario corrupto, roles | 7 |
-| `router.test.js` | Unitaria (guards) | Redirección por sesión/rol y conservación de `redirect` | 8 |
-| `setup.js` | Infraestructura | Mock de `localStorage` para jsdom | — |
-
-**Total actual: 95 casos automatizados** (67 backend + 28 frontend).
-
-### 3.3 Brechas identificadas
-
-- Sin prueba del endpoint `GET /api/health` (candidata a suite de humo).
-- Sin medición de cobertura (`vitest run --coverage`).
-- Sin pruebas E2E de la interfaz (navegador).
-- Sin pipeline de CI documentado que ejecute ambas suites.
-
-## 4. Comandos de ejecución
+## Ejecución y aceptación
 
 ```bash
-# Suites completas por capa
-cd backend && npm test          # vitest run
-cd frontend && npm test         # vitest run
-
-# Build del frontend (verificación de humo)
-cd frontend && npm run build
-
-# Ejecución dirigida de un archivo o patrón (fase RED/GREEN)
-cd backend && npx vitest run tests/orders.test.js -t "<patrón del test>"
-
-# Datos semilla / migraciones
-cd backend && npm run migrate
-cd backend && npm run seed
+(cd backend && npm ci && npm test && npm audit --audit-level=high)
+(cd frontend && npm ci && npm test && npm run build && npm audit --audit-level=high)
+(cd backend && npm test -- tests/security.test.js)
+(cd frontend && npm test -- tests/session.test.js)
+node scripts/smoke-local.mjs
+node scripts/check-sensitive.mjs
+gitleaks git --config .gitleaks.toml --redact --log-opts="--all" .
+git diff --check
 ```
 
-Nota: en entorno de pruebas la base de datos es SQLite en memoria, por lo que cada ejecución parte de cero y no requiere limpieza manual del archivo `delivery.db`.
+1. Aplicar [`/tdd`](../.opencode/commands/tdd.md) a una regla verificable. Comprobar un fallo por el requisito, implementar el mínimo y refactorizar sin cambiar la prueba. Ver [salidas del ciclo de salud](evidencias/tdd/README.md). La bitácora anterior vincula los límites de negocio con `8591495` y `cdb2305`.
+2. Cubrir flujo normal, bordes y rechazo sin efectos. Exigir que el cliente ajeno no pueda leer ni cambiar datos y que el operador siga operando. Actualizar contrato, dominio, pruebas y bitácora en conjunto.
+3. Aceptar localmente con suites completas, build, humo y controles de seguridad correctos. Revisar el diff con el equipo. En CI deben pasar los dos jobs de pruebas, el Security Gate y el job Docker aplicable al evento. Un hallazgo alto/crítico de npm, un secreto o un archivo prohibido debe bloquear la entrega. Un PR nunca publica.
+4. Tras desplegar verificar imágenes, salud, persistencia y [rollback](operaciones.md). La última ejecución local tuvo 152/152, 49/49, Vite 6.4.6 con 46 módulos y 0 vulnerabilidades reportadas por paquete. La ejecución remota está pendiente.
 
-## 5. Convenciones para escribir tests
+## Test Log o Bitácora de Defectos
 
-- Estructura **Arrange–Act–Assert** (preparar datos, ejecutar, verificar).
-- Nombres descriptivos en español: `it('devuelve 400 cuando la dirección está vacía')`.
-- Datos de prueba como constantes reutilizables (`VALID_ORDER`, `CLIENT_A`, `EXPECTED_TOTAL`, `NON_EXISTENT_ID`).
-- Aislamiento entre casos con `beforeEach` (borrado de tablas, Pinia nueva, `localStorage.clear()`); nunca depender del orden de ejecución.
-- Un test = un comportamiento; aserciones sobre código HTTP y forma del JSON (`toHaveProperty('error')`).
-- No usar `skip`/`todo` para dejar casos pendientes; todo test pendiente debe resolverse o eliminarse con justificación.
+Las entradas históricas se apoyan en [la bitácora original](prompts-log.md). Los conteos antiguos corresponden a ese momento.
 
-## 6. Flujo TDD y comando `/tdd`
+| ID | Módulo | Defecto | Severidad | Reproducción | Corrección | Prueba de regresión | Estado | Evidencia |
+|---|---|---|---|---|---|---|---|---|
+| D01 | db | Comparación ESM no portable | Media | Ejecutar CLI con ruta Windows | pathToFileURL | Migraciones y seed, repetir CLI Windows | Corregido, Windows pendiente | I-01, b0b1102 |
+| D02 | Instalación | node-gyp sin binario compatible | Alta | Node 26 Windows con versión 11 | better-sqlite3 13 | npm ci y db.test.js | Linux verificado | I-01, b0b1102 |
+| D03 | JWT | Campos iat y exp en identidad | Alta | Comparar req.user al autenticar | Extraer id y role | auth.test.js | Corregido | I-02, 1f44f7d |
+| D04 | Pedidos | Propuesta de 409 al saltar estados | Media | Pasar de pending a delivered | Mantener 400 | orders.test.js | Prevenido en Plan | I-03, 9ca41e9 |
+| D05 | Vue | localStorage.clear indefinido en jsdom | Alta | Ejecutar suites sin setup en entorno original | Mock en memoria | authStore y router | Corregido | I-04, 83cfc46 |
+| D06 | Paneles | Hora SQLite interpretada como local | Media | Formatear hora UTC sin zona | Normalizar a ISO UTC | ordersUtils.test.js | Corregido | I-05, 4954237 |
+| D07 | Salud | 200 aunque la consulta falle y alias ausente | Alta | Simular fallo en prepare | SELECT 1 y 503 | health.test.js | Corregido | [RED](evidencias/tdd/red.log), [GREEN](evidencias/tdd/green.log) |
+| D08 | Registro | Autocreación de operadores | Crítica | Solicitar operator por POST | 403 y CLI | security y RegisterView | Corregido | [Humo](evidencias/smoke-local.log) |
+| D09 | Sesión | Datos tras 401 o cambio de cuenta | Alta | Vencer JWT con panel abierto | Reinicio y redirección | session.test.js | Corregido | [Vue](evidencias/frontend-tests.log) |
+| D10 | Entorno QA | Semilla superó 5 s con ambos paquetes simultáneos | Media | Lanzar las dos suites en paralelo bajo carga | Ejecutar paquetes en secuencia localmente | db.test.js sin cambiar timeout | Repetición aprobada, riesgo de carga | [Extracto](evidencias/timeout-paralelo.log) |
+| D11 | Dependencias | Alertas moderadas transitivas de glob y minimatch | Media | Auditar el lock inicial | Actualizar Vue Test Utils y fijar overrides acotados | npm ci, test, build y audit | Corregido | [Resultado](evidencias/suites-build-audit.log) |
 
-Todo requisito nuevo o corrección de bug sigue el ciclo estricto:
+## Limitaciones
 
-1. **RED**: escribir solo los tests que fallan y detenerse para confirmar el fallo con `npm test`.
-2. **GREEN**: escribir el código mínimo de producción sin modificar los tests.
-3. **REFACTOR**: limpiar y refactorizar manteniendo las pruebas en verde y respetando la separación de capas.
-
-El comando reutilizable `/tdd $ARGUMENTS` (`.opencode/commands/tdd.md`) fuerza el ciclo con pausas explícitas en cada fase y espera la confirmación del desarrollador antes de avanzar.
-
-## 7. Criterios de aceptación (Definition of Done)
-
-Un cambio se considera terminado cuando:
-
-- [ ] El test nuevo falló antes de implementar (RED demostrado) y pasa después (GREEN).
-- [ ] Las suites completas de backend y frontend están en verde.
-- [ ] Se cubren casos de borde: valor límite permitido y límite + 1 rechazado.
-- [ ] El contrato de `docs/api.md` se mantiene (o se actualiza junto al código) y `docs/dominio.md` refleja la regla si cambia.
-- [ ] Sin números mágicos; constantes nombradas para límites y mensajes de error.
-- [ ] Se respeta la separación de capas de `AGENTS.md` (SQL solo en `models/`, lógica en `services/`, HTTP en `controllers/`/`routes/`).
-- [ ] `cd frontend && npm run build` sin errores si se tocó el frontend.
-
-## 8. Estrategia de regresión
-
-1. **Durante TDD**: ejecutar la suite dirigida del área afectada en cada fase (RED/GREEN/REFACTOR).
-2. **Antes de cada PR/commit**: suites completas de backend y frontend.
-3. **Antes de una entrega**: build del frontend + checklist de humo (health, login semilla, crear/consultar pedido).
-4. **Contrato de API**: `orders.test.js` y `auth.test.js` actúan como golden master; ninguna regla nueva puede romperlos.
-5. **Base de datos**: `db.test.js` protege constraints de esquema ante cambios de migraciones.
-6. **Bugs**: todo defecto corregido nace con un test de regresión que lo reproduce, y ese test se agrega al inventario de la sección 3.
-
-## 9. Gestión de defectos
-
-- Cada defecto encontrado se documenta con: pasos para reproducir, resultado esperado vs obtenido y severidad.
-- La corrección sigue el flujo TDD: primero el test que reproduce el fallo (RED), luego el arreglo mínimo (GREEN) y limpieza (REFACTOR).
-- Severidades sugeridas: **crítica** (rompe contrato API o seguridad/permisos), **alta** (regla de negocio incorrecta), **media** (validación incompleta), **baja** (UI/textos).
-
-## 10. Riesgos y deuda técnica
-
-| Riesgo | Impacto | Mitigación |
-|---|---|---|
-| Sin cobertura medida | Ramas muertas o sin probar | Adoptar `vitest run --coverage` y fijar umbral en CI |
-| Sin E2E de UI | Regresiones visuales/flujo | Evaluar Playwright sobre build local |
-| Sin CI | Verificación manual | Automatizar `npm test` de ambas capas en el pipeline |
-| Prueba de humo inexistente | Fallos de arranque no detectados | Agregar suite mínima sobre `/api/health` |
-| Duplicación de helpers entre suites de backend | Mantenimiento | Extraer utilidades de test compartidas si crece |
-
-## 11. Revisión y mantenimiento del plan
-
-- Actualizar el inventario (sección 3) cada vez que se agregue una suite.
-- Revisar el plan al cierre de cada iteración o ante cambios de stack.
-- Este documento vive en `docs/qa-plan.md` y es la referencia para el comando `/tdd`.
+Sin medición de cobertura, pruebas de carga o E2E de navegador real. El espía sobre SQLite se complementa con cierre de conexión real en el humo. El ensayo de Docker y el intercambio entre equipos necesitan su propia evidencia. El [ejercicio separado de fechas](mantenimiento.md) y las pruebas de MedApp están fuera del total.

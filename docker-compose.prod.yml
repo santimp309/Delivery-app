@@ -1,0 +1,7 @@
+services:
+  backend:
+    build: !reset null
+    image: ${GHCR_REPOSITORY:-ghcr.io/santimp309/delivery-app}-backend:${IMAGE_TAG:?Define IMAGE_TAG}
+  frontend:
+    build: !reset null
+    image: ${GHCR_REPOSITORY:-ghcr.io/santimp309/delivery-app}-frontend:${IMAGE_TAG:?Define IMAGE_TAG}

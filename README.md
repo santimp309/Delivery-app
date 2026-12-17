@@ -1,64 +1,42 @@
 # DeliveryApp
 
-Aplicación de domicilios con backend Node.js + Express + SQLite (`backend/`) y frontend Vue 3 + Vite + Pinia (`frontend/`). La API expone autenticación JWT y gestión de pedidos con máquina de estados por rol. El contrato funcional vive en `docs/dominio.md` y `docs/api.md`.
+Aplicación de pedidos de entrega con clientes y operadores. Vue 3, Vite, Pinia, Vue Router y fetch consumen la API de Express con SQLite. El cliente se registra, crea pedidos y puede cancelar los pendientes propios. Los operadores se aprovisionan localmente.
 
-## Ejecución con Docker
+**[Auditoría final](AUDITORIA_FINAL.md) · [Checklist de la guía](docs/checklist-entrega.md) · [Verificación local](docs/evidencias/verificacion-final.md)**
 
-1. Copia el archivo de variables de entorno de ejemplo:
+## Inicio rápido
 
-   ```bash
-   cp .env.example .env
-   ```
-
-2. Edita `.env` y define, como mínimo:
-   - `JWT_SECRET`: secreto de firma con **al menos 32 caracteres** (por ejemplo, `openssl rand -hex 32`). Si falta o es más corto, el backend no arranca.
-   - `CORS_ORIGIN`: origen exacto del frontend, por defecto `http://localhost:8080`.
-
-3. Levanta el stack (compila ambas imágenes y arranca los contenedores en segundo plano):
-
-   ```bash
-   docker compose up -d --build
-   ```
-
-4. Verifica que el servicio esté sano accediendo a `http://localhost:8080/api/health` (el frontend Nginx hace proxy de `/api` hacia el backend) o con:
-
-   ```bash
-   curl http://localhost:8080/api/health
-   ```
-
-5. Detén el stack cuando termines:
-
-   ```bash
-   docker compose down
-   ```
-
-   Añade `-v` si además quieres eliminar el volumen `delivery_data` con la base SQLite.
-
-## Calidad, Seguridad y Operaciones
-
-Documentación de referencia:
-- [`docs/qa-plan.md`](docs/qa-plan.md): estrategia de pruebas, pirámide y inventario de suites.
-- [`docs/security-plan.md`](docs/security-plan.md): modelo de amenazas, superficie de ataque y mitigaciones.
-- [`docs/operaciones.md`](docs/operaciones.md): topología, variables de entorno, despliegue, respaldos y runbook.
-
-Comandos de verificación:
+Con Node 22 y OpenSSL, ejecutar en Bash desde la raíz. Si ya existe `backend/.env`, comprobar que contenga un `JWT_SECRET` aleatorio de al menos 32 caracteres útiles.
 
 ```bash
-# Tests del backend (Vitest + Supertest)
-cd backend && npm test
-
-# Tests del frontend (Vitest + jsdom)
-cd frontend && npm test
-
-# Auditoría de dependencias (falla ante vulnerabilidades altas o críticas)
-npm audit --audit-level=high
+cd backend
+umask 077
+if [ ! -e .env ]; then
+  sed '/^JWT_SECRET=/d' .env.example > .env
+  printf 'JWT_SECRET=%s\n' "$(openssl rand -hex 32)" >> .env
+fi
+npm ci
+npm run dev
 ```
 
-## Integración y Entrega Continua (CI/CD)
+En otra terminal desde la raíz, ejecutar `cd frontend && npm ci && npm run dev`. Abrir [la interfaz local](http://localhost:5173) y verificar `curl -fsS http://localhost:3000/health`. Para crear un operador, habilitar la demostración explícita o desplegar con Docker, seguir [operaciones](docs/operaciones.md). La semilla está bloqueada en producción.
 
-El pipeline vive en [`.github/workflows/ci.yml`](.github/workflows/ci.yml) y se ejecuta en cada push y pull request hacia `main`. Tiene 4 jobs:
+## Pruebas y evidencias
 
-- `backend-tests`: instala dependencias y corre la suite del backend.
-- `frontend-tests`: corre la suite del frontend y valida `npm run build`.
-- `security-gate`: ejecuta `npm audit --audit-level=high` en backend y frontend, y bloquea archivos sensibles (`.env`, `*.db*`) versionados.
-- `docker-build`: construye (y publica en GHCR al hacer push a `main`) las imágenes del backend y del frontend, solo si los 3 jobs anteriores pasan.
+```bash
+(cd backend && npm test && npm audit --audit-level=high)
+(cd frontend && npm test && npm run build && npm audit --audit-level=high)
+node scripts/smoke-local.mjs
+```
+
+La última [ejecución limpia](docs/evidencias/suites-build-audit.log) pasó 152 pruebas de backend y 49 de frontend, el build y las auditorías de dependencias. El [humo local](docs/evidencias/smoke-local.log) usa una base desechable. La publicación GHCR, el ensayo con Docker y el intercambio real están pendientes.
+
+| Área | Documentos y pruebas |
+|---|---|
+| Contexto | [Reglas](AGENTS.md), [dominio y estados](docs/dominio.md), [contrato HTTP](docs/api.md), [referencia MedApp](docs/evidencias/referencia-medapp.log) |
+| Prompts y revisión humana | [Bitácora y reconstrucciones](docs/prompts-log.md), [comando /tdd](.opencode/commands/tdd.md), [comando /audit-sec](.opencode/commands/audit-sec.md) |
+| QA | [Plan y defectos](docs/qa-plan.md), [TDD real](docs/evidencias/tdd/README.md), [casos backend](docs/evidencias/backend-tests.log), [casos Vue](docs/evidencias/frontend-tests.log) |
+| Seguridad | [Matriz de amenazas](docs/security-plan.md), [SE-01/02/03](backend/tests/security.test.js), [Gitleaks](.gitleaks.toml) |
+| Entrega | [CI](.github/workflows/ci.yml), [Docker y GHCR](.github/workflows/docker.yml), [Compose local](docker-compose.yml), [producción](docker-compose.prod.yml), [Actions del proyecto](https://github.com/santimp309/delivery-app/actions) |
+| Operaciones | [Instalación, respaldo y restauración](docs/operaciones.md), [ensayo de rollback](docs/evidencias/rollback/README.md), [workflow manual](.github/workflows/rollback.yml) |
+| Mantenimiento | [Protocolo y simulación](docs/mantenimiento.md), [parche de la rama separada](docs/evidencias/mantenimiento/cambio.patch) |

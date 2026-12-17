@@ -9,18 +9,26 @@ export const SEED_USERS = [
   {
     name: 'Ana Pérez',
     email: 'ana@example.com',
-    password: 'Password123!',
     role: 'client',
   },
   {
     name: 'Carlos Operador',
     email: 'carlos@example.com',
-    password: 'Password123!',
     role: 'operator',
   },
 ];
 
-export function runSeed(database = defaultDb) {
+const MIN_PASSWORD_LENGTH = 8;
+
+export function runSeed(database = defaultDb, password = process.env.DEMO_PASSWORD) {
+  const isLocal = ['development', 'test'].includes(process.env.NODE_ENV);
+  if (!isLocal) {
+    throw new Error('La semilla solo está disponible en development o test');
+  }
+  if (typeof password !== 'string' || password.trim().length < MIN_PASSWORD_LENGTH) {
+    throw new Error(`Define DEMO_PASSWORD con al menos ${MIN_PASSWORD_LENGTH} caracteres`);
+  }
+
   runMigrations(database);
 
   const insertUserStatement = database.prepare(`
@@ -31,7 +39,7 @@ export function runSeed(database = defaultDb) {
 
   const seedTransaction = database.transaction((users) => {
     for (const user of users) {
-      const password_hash = bcrypt.hashSync(user.password, BCRYPT_SALT_ROUNDS);
+      const password_hash = bcrypt.hashSync(password.trim(), BCRYPT_SALT_ROUNDS);
       insertUserStatement.run({
         name: user.name,
         email: user.email,

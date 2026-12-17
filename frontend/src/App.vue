@@ -1,14 +1,7 @@
 <script setup>
-import { useRouter } from 'vue-router'
 import { useAuthStore } from './stores/authStore'
 
 const auth = useAuthStore()
-const router = useRouter()
-
-function handleLogout() {
-  auth.logout()
-  router.push({ name: 'login' })
-}
 </script>
 
 <template>
@@ -22,7 +15,7 @@ function handleLogout() {
     <div v-if="auth.isAuthenticated" class="app-header__session">
       <span>{{ auth.user.name }}</span>
       <span class="role-badge">{{ auth.user.role }}</span>
-      <button type="button" class="btn btn--ghost" @click="handleLogout">Cerrar sesión</button>
+      <button type="button" class="btn btn--ghost" @click="auth.logout()">Cerrar sesión</button>
     </div>
   </header>
   <main class="app-main">

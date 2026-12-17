@@ -1,0 +1,22 @@
+https://github.com/tebo/medapp.git
+3965451608c51ac57e2a410a5c33aa9c5bea5f86
+GET /api/health 200 11.893 ms - 54
+http://127.0.0.1:3001/api/health 200
+http://127.0.0.1:5173/guia-ia 200
+http://127.0.0.1:5173/src/data/guiaIA.js 200
+2. Prompts efectivos
+5. Errores comunes
+6. Workflow de desarrollo
+
+> medapp-frontend@1.0.0 test
+> vitest run tests/GuiaIAView.test.js
+
+
+ RUN  v2.1.9 /tmp/delivery-qa.441jY5jb/medapp/frontend
+
+ ✓ tests/GuiaIAView.test.js (7 tests) 562ms
+
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
+   Start at  23:52:20
+   Duration  6.76s (transform 904ms, setup 0ms, collect 1.54s, tests 562ms, environment 2.35s, prepare 588ms)

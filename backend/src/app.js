@@ -3,7 +3,7 @@ import cors from 'cors';
 import helmet from 'helmet';
 import authRoutes from './routes/authRoutes.js';
 import orderRoutes from './routes/orderRoutes.js';
-import { db } from './db/connection.js';
+import { health } from './controllers/healthController.js';
 import { errorHandler, notFoundHandler } from './middlewares/errorMiddleware.js';
 import { createAuthRateLimiter } from './middlewares/rateLimitMiddleware.js';
 import { parseCorsOrigins } from './utils/envValidators.js';
@@ -13,6 +13,7 @@ const AUTH_PREFIX = '/auth';
 const ORDERS_PREFIX = '/orders';
 const HEALTH_PATH = '/health';
 
+const NGINX_PROXY_HOPS = 1;
 const JSON_BODY_LIMIT = '10kb';
 const DEV_FALLBACK_ORIGIN = 'http://localhost:5173';
 const PRODUCTION_ENVIRONMENT = 'production';
@@ -32,20 +33,15 @@ function buildCorsOptions() {
 export function createApp({ authRateLimiter = createAuthRateLimiter() } = {}) {
   const app = express();
 
-  app.set('trust proxy', 1);
+  if (process.env.TRUST_PROXY === 'nginx') {
+    app.set('trust proxy', NGINX_PROXY_HOPS);
+  }
 
   app.use(helmet());
   app.use(cors(buildCorsOptions()));
   app.use(express.json({ limit: JSON_BODY_LIMIT }));
 
-  app.get(`${API_PREFIX}${HEALTH_PATH}`, (req, res) => {
-    const isDatabaseConnected = db.open;
-
-    res.json({
-      status: 'ok',
-      database: isDatabaseConnected ? 'connected' : 'disconnected',
-    });
-  });
+  app.get([`${API_PREFIX}${HEALTH_PATH}`, HEALTH_PATH], health);
 
   app.use(`${API_PREFIX}${AUTH_PREFIX}`, authRateLimiter, authRoutes);
   app.use(`${API_PREFIX}${ORDERS_PREFIX}`, orderRoutes);

@@ -4,9 +4,16 @@ export const USER_STORAGE_KEY = 'delivery.user'
 const API_BASE = import.meta.env.VITE_API_URL || '/api'
 const FALLBACK_ERROR_MESSAGE = 'Error inesperado del servidor'
 
+const UNAUTHORIZED = 401
+let session
+
+export function setApiSession(value) {
+  session = value
+}
+
 async function request(path, { method = 'GET', body, requiresAuth = true } = {}) {
   const headers = { 'Content-Type': 'application/json' }
-  const token = localStorage.getItem(TOKEN_STORAGE_KEY)
+  const token = requiresAuth ? session?.token : null
 
   if (requiresAuth && token) {
     headers.Authorization = `Bearer ${token}`
@@ -19,6 +26,13 @@ async function request(path, { method = 'GET', body, requiresAuth = true } = {})
   })
 
   const data = await response.json().catch(() => ({}))
+
+  if (requiresAuth && token !== session?.token) {
+    throw new Error('La sesión cambió durante la solicitud')
+  }
+  if (requiresAuth && response.status === UNAUTHORIZED) {
+    session?.logout()
+  }
 
   if (!response.ok) {
     const error = new Error(data.error || FALLBACK_ERROR_MESSAGE)

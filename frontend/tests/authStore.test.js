@@ -53,19 +53,25 @@ describe('authStore', () => {
     expect(localStorage.getItem(TOKEN_STORAGE_KEY)).toBeNull()
   })
 
-  it('register autentica a un operador y apunta a su panel', async () => {
-    authService.register.mockResolvedValue({ user: OPERATOR_USER, token: MOCK_TOKEN })
+  it('register autentica al cliente y apunta a su panel', async () => {
+    authService.register.mockResolvedValue({ user: CLIENT_USER, token: MOCK_TOKEN })
     const auth = useAuthStore()
-    const payload = {
-      name: 'Omar Rojas',
-      email: 'omar@example.com',
-      password: 'Password123!',
-      role: 'operator'
-    }
+    const payload = { name: CLIENT_USER.name, email: CLIENT_USER.email, password: 'Password123!' }
 
     await auth.register(payload)
 
     expect(authService.register).toHaveBeenCalledWith(payload)
+    expect(auth.user).toEqual(CLIENT_USER)
+    expect(auth.isClient).toBe(true)
+    expect(auth.homeRouteName).toBe('client')
+  })
+
+  it('login de un operador aprovisionado apunta a su panel', async () => {
+    authService.login.mockResolvedValue({ user: OPERATOR_USER, token: MOCK_TOKEN })
+    const auth = useAuthStore()
+
+    await auth.login(OPERATOR_USER.email, 'Password123!')
+
     expect(auth.user).toEqual(OPERATOR_USER)
     expect(auth.isOperator).toBe(true)
     expect(auth.homeRouteName).toBe('operator')

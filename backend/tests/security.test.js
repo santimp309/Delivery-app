@@ -1,3 +1,4 @@
+import { provisionOperator } from '../src/services/authService.js';
 import { describe, it, expect, beforeAll, beforeEach, afterAll, vi } from 'vitest';
 import request from 'supertest';
 import express from 'express';
@@ -97,7 +98,8 @@ beforeAll(async () => {
 
   const clientAResponse = await registerUser(CLIENT_A);
   const clientBResponse = await registerUser(CLIENT_B);
-  const operatorResponse = await registerUser(OPERATOR);
+  provisionOperator(OPERATOR);
+  const operatorResponse = await request(app).post('/api/auth/login').send(OPERATOR).expect(200);
 
   tokens.clientA = clientAResponse.body.token;
   tokens.clientB = clientBResponse.body.token;
@@ -174,6 +176,19 @@ describe('CORS restringido', () => {
     }
   });
 
+  it('en producción sin orígenes configurados tampoco autoriza Vite', async () => {
+    const previous = process.env.NODE_ENV;
+    const restore = overrideCorsOrigin('');
+    try {
+      process.env.NODE_ENV = 'production';
+      const response = await request(createApp()).get(HEALTH_PATH).set('Origin', DEV_ORIGIN);
+      expect(response.headers['access-control-allow-origin']).toBeUndefined();
+    } finally {
+      process.env.NODE_ENV = previous;
+      restore();
+    }
+  });
+
   it('parseCorsOrigins separa, limpia espacios y descarta entradas vacías', () => {
     expect(parseCorsOrigins(' http://a.example , http://b.example , ')).toEqual([
       'http://a.example',
@@ -204,23 +219,23 @@ describe('Límite de tamaño del body (DoS)', () => {
   });
 });
 
-describe('Anti-IDOR en pedidos', () => {
-  it('un client recibe 403 al consultar un pedido de otro client', async () => {
-    const order = (await createOrder(tokens.clientA)).body;
+describe('SE-02 Anti-IDOR en pedidos', () => {
+  it('cliente A recibe 403 al consultar un pedido de B', async () => {
+    const order = (await createOrder(tokens.clientB)).body;
 
     const response = await request(app)
       .get(`${ORDERS_PATH}/${order.id}`)
-      .set(authHeader(tokens.clientB));
+      .set(authHeader(tokens.clientA));
 
     expect(response.status).toBe(403);
   });
 
-  it('un client recibe 403 al intentar cambiar el estado de un pedido ajeno', async () => {
-    const order = (await createOrder(tokens.clientA)).body;
+  it('cliente A recibe 403 al modificar un pedido de B', async () => {
+    const order = (await createOrder(tokens.clientB)).body;
 
     const response = await request(app)
       .patch(`${ORDERS_PATH}/${order.id}/status`)
-      .set(authHeader(tokens.clientB))
+      .set(authHeader(tokens.clientA))
       .send({ status: 'cancelled' });
 
     expect(response.status).toBe(403);
@@ -238,8 +253,17 @@ describe('Anti-IDOR en pedidos', () => {
   });
 });
 
-describe('Escalación de privilegios vertical (roles)', () => {
-  it('un client recibe 403 al intentar confirmar su propio pedido', async () => {
+describe('SE-02 Escalación de privilegios vertical (roles)', () => {
+  it('rechaza el registro público de un operador sin crear cuenta ni emitir JWT', async () => {
+    const email = 'nuevo-operador@example.com';
+    const response = await registerUser({ ...OPERATOR, email });
+
+    expect(response.status).toBe(403);
+    expect(response.body).toEqual({ error: expect.any(String) });
+    expect(db.prepare('SELECT id FROM users WHERE email = ?').get(email)).toBeUndefined();
+  });
+
+  it('cliente recibe 403 en la operación exclusiva del operador PATCH a confirmed', async () => {
     const order = (await createOrder(tokens.clientA)).body;
 
     const response = await request(app)
@@ -268,7 +292,20 @@ describe('Escalación de privilegios vertical (roles)', () => {
   });
 });
 
-describe('JWT manipulado, expirado o con algoritmo inválido', () => {
+describe('SE-01 JWT manipulado, expirado o con algoritmo inválido', () => {
+  it('limita los JWT de registro y login a 15 minutos', () => {
+    const lifetimeSeconds = 15 * 60;
+    for (const token of [tokens.clientA, tokens.operator]) {
+      const { iat, exp } = decodePayload(token);
+      expect(exp - iat).toBe(lifetimeSeconds);
+    }
+  });
+
+  it('rechaza un token firmado sin expiración', async () => {
+    const token = jwt.sign({ id: userIds.clientA, role: 'client' }, SECURITY_TEST_SECRET);
+    await request(app).get(ORDERS_PATH).set(authHeader(token)).expect(401);
+  });
+
   it('rechaza con 401 un token con payload alterado (role operator) y firma original', async () => {
     const [header, , signature] = tokens.clientA.split('.');
     const tamperedPayload = { ...decodePayload(tokens.clientA), role: 'operator' };
@@ -378,7 +415,7 @@ describe('No fuga de información en errores', () => {
   });
 });
 
-describe('Inyección SQL', () => {
+describe('SE-03 Inyección SQL', () => {
   it('no permite bypass de login con email de inyección', async () => {
     const response = await loginUser({ email: "' OR '1'='1", password: 'Password123!' });
 
@@ -422,6 +459,30 @@ describe('Inyección SQL', () => {
     });
 
     expect(countUsers()).toBe(usersBefore);
+  });
+});
+
+describe('SE-03 XSS', () => {
+  const script = '<ScRiPt>alert(1)</ScRiPt>';
+
+  it.each([
+    { delivery_address: script },
+    { notes: '<script>alert(1)</script>' },
+    { items: [{ name: script, quantity: 1, unit_price: 5 }] },
+  ])('rechaza script en pedido con 400 sin persistir ni reflejar el contenido %j', async (changes) => {
+    const response = await createOrder(tokens.clientA, { ...VALID_ORDER, ...changes });
+
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({ error: expect.any(String) });
+    expect(response.text).not.toMatch(/<script/i);
+    expect(db.prepare('SELECT COUNT(*) AS n FROM orders').get().n).toBe(0);
+  });
+
+  it('rechaza script en el nombre de registro sin devolver 500 ni credenciales', async () => {
+    const response = await registerUser({ ...CLIENT_A, name: script, email: 'xss@example.com' });
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({ error: expect.any(String) });
+    expect(response.text).not.toMatch(/<script/i);
   });
 });
 

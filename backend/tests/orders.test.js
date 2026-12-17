@@ -1,3 +1,4 @@
+import { provisionOperator } from '../src/services/authService.js';
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
 import request from 'supertest';
 import app from '../src/app.js';
@@ -112,7 +113,8 @@ beforeAll(async () => {
 
   const clientAResponse = await registerUser(CLIENT_A);
   const clientBResponse = await registerUser(CLIENT_B);
-  const operatorResponse = await registerUser(OPERATOR);
+  provisionOperator(OPERATOR);
+  const operatorResponse = await request(app).post('/api/auth/login').send(OPERATOR).expect(200);
 
   tokens.clientA = clientAResponse.body.token;
   tokens.clientB = clientBResponse.body.token;

@@ -1,3 +1,4 @@
+import { containsScriptTag } from '../utils/textValidators.js';
 import * as orderModel from '../models/orderModel.js';
 
 export const ORDER_STATUS = Object.freeze({
@@ -45,6 +46,7 @@ const HTTP_STATUS = {
 };
 
 const ERROR_MESSAGES = {
+  unsafeText: 'No se permiten etiquetas script en el pedido',
   invalidId: 'Pedido no encontrado',
   notFound: 'Pedido no encontrado',
   forbiddenOwnership: 'No tiene permiso para acceder a este pedido',
@@ -78,7 +80,7 @@ function isNonEmptyString(value) {
 }
 
 function isValidQuantity(quantity) {
-  return Number.isInteger(quantity) && quantity >= MIN_ITEM_QUANTITY;
+  return Number.isSafeInteger(quantity) && quantity >= MIN_ITEM_QUANTITY;
 }
 
 function isValidUnitPrice(unitPrice) {
@@ -87,7 +89,7 @@ function isValidUnitPrice(unitPrice) {
 
 function parseOrderId(rawId) {
   const id = Number(rawId);
-  const isValidId = Number.isInteger(id) && id > 0;
+  const isValidId = Number.isSafeInteger(id) && id > 0;
 
   if (!isValidId) {
     throw new OrderError(ERROR_MESSAGES.invalidId, HTTP_STATUS.notFound);
@@ -121,12 +123,19 @@ function assertWithinMaxLength(value, maxLength, errorMessage) {
   }
 }
 
+function trimDisplayText(value) {
+  if (containsScriptTag(value)) {
+    throw new OrderError(ERROR_MESSAGES.unsafeText, HTTP_STATUS.badRequest);
+  }
+  return value.trim();
+}
+
 function normalizeAddress(deliveryAddress) {
   if (!isNonEmptyString(deliveryAddress)) {
     throw new OrderError(ERROR_MESSAGES.emptyAddress, HTTP_STATUS.badRequest);
   }
 
-  const trimmedAddress = deliveryAddress.trim();
+  const trimmedAddress = trimDisplayText(deliveryAddress);
 
   assertWithinMaxLength(
     trimmedAddress,
@@ -146,7 +155,7 @@ function normalizeNotes(notes) {
     throw new OrderError(ERROR_MESSAGES.invalidNotes, HTTP_STATUS.badRequest);
   }
 
-  const trimmedNotes = notes.trim();
+  const trimmedNotes = trimDisplayText(notes);
 
   assertWithinMaxLength(trimmedNotes, MAX_NOTES_LENGTH, ERROR_MESSAGES.notesTooLong);
 
@@ -182,7 +191,7 @@ function normalizeItems(items) {
     }
 
     return {
-      name: item.name.trim(),
+      name: trimDisplayText(item.name),
       quantity: item.quantity,
       unit_price: item.unit_price,
     };
@@ -194,13 +203,13 @@ function calculateTotalAmount(items) {
     (sum, item) => sum + item.quantity * item.unit_price,
     0
   );
-  const roundedTotal = Math.round(rawTotal * CENTS_PER_UNIT) / CENTS_PER_UNIT;
+  const cents = Math.round(rawTotal * CENTS_PER_UNIT);
 
-  if (roundedTotal <= 0) {
+  if (!Number.isSafeInteger(cents) || cents <= 0) {
     throw new OrderError(ERROR_MESSAGES.invalidTotal, HTTP_STATUS.badRequest);
   }
 
-  return roundedTotal;
+  return cents / CENTS_PER_UNIT;
 }
 
 function validateStatusFilter(status) {
