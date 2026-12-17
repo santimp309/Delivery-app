@@ -2,7 +2,7 @@
 
 ## Alcance y método
 
-Se siguió el procedimiento de [`/audit-sec`](../.opencode/commands/audit-sec.md) con Codex en una revisión de solo lectura, seguida de correcciones y pruebas. La ejecución literal en OpenCode Plan y la revisión humana siguen pendientes. Se contrastaron el [contrato](api.md), [dominio](dominio.md), [reglas](../AGENTS.md), rutas, middlewares, modelos, servicios, scripts, cliente Vue, configuración y pipeline. La revisión toma como referencia el [OWASP API Security Top 10](https://owasp.org/API-Security/editions/2023/en/0x11-t10/).
+El 17 de diciembre de 2026, Codex siguió el procedimiento de [`/audit-sec`](../.opencode/commands/audit-sec.md) en solo lectura sobre `0e4a1e7`. El responsable aprobó el plan antes de implementar. Se contrastaron el [contrato](api.md), [dominio](dominio.md), [reglas](../AGENTS.md), rutas, middlewares, modelos, servicios, scripts, cliente Vue, configuración y pipeline. La revisión toma como referencia el [OWASP API Security Top 10](https://owasp.org/API-Security/editions/2023/en/0x11-t10/).
 
 Las superficies públicas son salud, registro y login. El resto requiere Bearer. Los activos son identidad, secretos, datos de entrega, disponibilidad de SQLite y paquetes de despliegue. Se conservan los identificadores y escenarios T-01 a T-08 de [la matriz original](https://github.com/santimp309/delivery-app/blob/583df9d070b2c29abf72f7363d06ed3ba652db75/docs/security-plan.md) y se amplían con controles y riesgos actuales.
 
@@ -27,6 +27,10 @@ P e I estiman probabilidad e impacto antes del control. A, M y B significan alto
 | T-13 Integridad del monto | `services/orderService.js:171,201,258` | M | A | Alto | Forzar total ajeno, desbordarlo o declarar un precio irreal | Recalcular con cantidades y centavos seguros. Propuesta de validar precios contra catálogo si el negocio lo incorpora | orders y orderService, total ignorado, desbordamiento y redondeo | Parcial | Medio. El dominio acepta precios enviados por el cliente |
 
 ## Validación de hallazgos y falsos positivos
+
+- En `0e4a1e7`, T-09 filtraba `script` pero admitía otro marcado y controles en los datos de entrega. Vue interpolaba esos valores como texto. Se decidió reforzar la entrada y conservar el escape de salida. La revisión no demostró ejecución de código en el navegador.
+- El supuesto uso exclusivo de `db.open` corresponde a `e9f4326`. En la base local, `models/healthModel.js:4` ya ejecuta `SELECT 1`. Los casos de `backend/tests/health.test.js:8-28` cubren los dos alias y un error con conexión abierta.
+- En la consulta inicial a GitHub, `main` figuró con `protected=false` y sin reglas activas devueltas por la API. El control de publicación por dependencias de jobs se evalúa por separado de la protección de rama.
 
 - El contrato anterior y `authService.register` sí permitían crear operadores. Ocultar el selector no bastaba. El bloqueo quedó en el servicio. Las únicas rutas de pedidos son compartidas o de cliente. La confirmación exclusiva del operador se prueba en PATCH sin inventar una ruta.
 - La semilla antigua contenía contraseñas conocidas. El arranque examinado solo ejecutaba migraciones. Se eliminó la clave fija y se bloqueó también la invocación manual en producción. El cambio no borra usuarios.

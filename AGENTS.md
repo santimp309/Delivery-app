@@ -25,6 +25,7 @@ Aplicación de pedidos de entrega. El cliente crea y sigue sus pedidos. El opera
 - Valida tipos, rangos, campos y estados en el servidor. Parametriza todo dato SQL. Rechaza etiquetas script en texto visible y usa interpolación Vue sin `v-html`. Al expirar, salir o recibir 401 protegido, limpia usuario, token y pedidos. `localStorage` sigue expuesto a XSS.
 - Mantén Helmet, CORS por orígenes exactos, JSON de hasta 10 KiB y límite de autenticación por IP (10 intentos en 15 minutos por defecto). Confía en un salto solo detrás del nginx configurado. Usa el manejador central de errores sin exponer trazas. Salud debe consultar SQLite y devolver 503 genérico si falla.
 - Nunca versiones secretos, bases, respaldos ni artefactos generados. No desactives o debilites pruebas, Gitleaks, auditorías ni bloqueos de CI.
+- Para cambios de seguridad son obligatorias las pruebas de regresión, las dos suites completas, build, humo y controles de la sección siguiente. Registra el asistente empleado, el SHA y las verificaciones pendientes. Un fallo de CI solo acredita bloqueo de merge si lo exige una regla activa aplicable.
 
 ## Verificación desde la raíz
 

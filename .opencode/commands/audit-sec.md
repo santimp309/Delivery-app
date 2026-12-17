@@ -14,4 +14,4 @@ Actúa como auditor AppSec especializado en OWASP API Security Top 10. Prioriza 
 | ID | Vulnerabilidad | Archivo y línea | Probabilidad | Impacto | Riesgo | Escenario de ataque | Mitigación | Estado | Riesgo residual |
 |---|---|---|---|---|---|---|---|---|---|
 
-Termina con recomendaciones de pruebas automatizadas por ID, indicando fixture, operación y resultado esperado. Identifica qué requiere verificación fuera del repositorio.
+Termina con recomendaciones de pruebas automatizadas por ID, indicando fixture, operación y resultado esperado. Identifica qué requiere verificación fuera del repositorio. Anota el SHA revisado. Distingue el fallo de una suite, la omisión de jobs dependientes y el bloqueo de merge por reglas activas en GitHub. Comprueba los permisos de publicación, la persistencia y el aislamiento del ensayo de rollback sin ejecutar despliegues.

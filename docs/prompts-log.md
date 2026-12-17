@@ -210,3 +210,15 @@ Las secciones 1 a 4 conservan la bitácora histórica de OpenCode Web. Sus conte
 La misión adjunta pidió una revisión integral, con autonomía para editar y ejecutar pruebas. Se usó **OpenAI Codex** en la copia local basada en `e9f4326`. No había ejecutable de OpenCode. Se inspeccionaron documentos, código y commits y se contrastó la guía del estudiante cuando apareció en el directorio. Se consultaron los capítulos 2, 5 y 6 de [MedApp](evidencias/referencia-medapp.log) durante esta corrección.
 
 Se realizó [TDD de salud](evidencias/tdd/README.md), revisión de solo lectura siguiendo `/audit-sec`, restricción del registro, alta local, bloqueo de seed, JWT corto, cierre de sesión, validación de pedidos y pruebas de Vue. Se actualizaron CI, entrega GHCR, configuración de producción y ensayo manual de rollback. Se registró [el timeout al probar en paralelo](evidencias/timeout-paralelo.log) y se verificó en serie sin relajar aserciones. La [simulación de mantenimiento](mantenimiento.md) tiene rama local propia. La revisión humana de esta entrega, ejecución remota y defensa siguen abiertas.
+
+## 8. Taller de Seguridad y CI/CD · 17 de diciembre de 2026
+
+Se utilizó **Codex**. Las secciones históricas conservan su atribución. Los bloques siguientes resumen la consigna y las decisiones de esta sesión, sin atribuir a OpenCode ninguna ejecución.
+
+- [ROL] Ingeniería DevSecOps y AppSec para DeliveryApp.
+- [CONTEXTO] Se revisaron contrato, dominio, pruebas, matriz, Docker y CI sobre `0e4a1e7`. La línea base local pasó 152 pruebas de backend y 49 de frontend.
+- [TAREA ATÓMICA] Revisar el recorrido de la entrada de pedidos hasta SQLite y Vue en modo de solo lectura. Contrastar los controles existentes con la rúbrica.
+- [RESTRICCIONES] Conservar el trabajo local, las notas opcionales, la interfaz y las pruebas. Sin push, merge ni publicación. Mantener separados los resultados locales y remotos.
+- [VERIFICACIÓN] Comparar el código con los casos SE-01 a SE-03 y salud. Revisar permisos de CI y requisitos del ensayo de recuperación.
+
+**Plan y revisión humana.** El responsable aprobó los módulos A a E después de la planificación. Luego se ejecutó `git fetch origin --no-tags --quiet` con éxito. La referencia remota seguía en `e9f4326`, un commit detrás de la base local. Se abrió `test/security-gate-regression` desde esa base. Se descartaron reescribir salud, duplicar workflows, eliminar riesgos adicionales o debilitar controles para provocar un fallo. Se eligió probar primero una carencia real de validación.
