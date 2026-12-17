@@ -44,6 +44,8 @@ jobs:
           docker compose -f docker-compose.yml -f docker-compose.prod.yml config --quiet
           docker compose build backend frontend
           docker compose up --no-build --wait --wait-timeout 150
+          docker compose ps
+          curl -fsSI http://localhost:8080/
           curl -fsS http://localhost:8080/health | grep -F '"database":"connected"'
           curl -fsS http://localhost:8080/api/health | grep -F '"status":"ok"'
       - name: Authenticate with GHCR
