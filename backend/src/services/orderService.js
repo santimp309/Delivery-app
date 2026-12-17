@@ -1,4 +1,4 @@
-import { containsScriptTag } from '../utils/textValidators.js';
+import { containsInvalidDeliveryText, containsScriptTag } from '../utils/textValidators.js';
 import * as orderModel from '../models/orderModel.js';
 
 export const ORDER_STATUS = Object.freeze({
@@ -47,6 +47,7 @@ const HTTP_STATUS = {
 
 const ERROR_MESSAGES = {
   unsafeText: 'No se permiten etiquetas script en el pedido',
+  invalidDeliveryText: 'Dirección y notas deben ser texto plano',
   invalidId: 'Pedido no encontrado',
   notFound: 'Pedido no encontrado',
   forbiddenOwnership: 'No tiene permiso para acceder a este pedido',
@@ -130,12 +131,20 @@ function trimDisplayText(value) {
   return value.trim();
 }
 
+function trimDeliveryText(value) {
+  const trimmed = trimDisplayText(value);
+  if (containsInvalidDeliveryText(value)) {
+    throw new OrderError(ERROR_MESSAGES.invalidDeliveryText, HTTP_STATUS.badRequest);
+  }
+  return trimmed;
+}
+
 function normalizeAddress(deliveryAddress) {
   if (!isNonEmptyString(deliveryAddress)) {
     throw new OrderError(ERROR_MESSAGES.emptyAddress, HTTP_STATUS.badRequest);
   }
 
-  const trimmedAddress = trimDisplayText(deliveryAddress);
+  const trimmedAddress = trimDeliveryText(deliveryAddress);
 
   assertWithinMaxLength(
     trimmedAddress,
@@ -155,7 +164,7 @@ function normalizeNotes(notes) {
     throw new OrderError(ERROR_MESSAGES.invalidNotes, HTTP_STATUS.badRequest);
   }
 
-  const trimmedNotes = trimDisplayText(notes);
+  const trimmedNotes = trimDeliveryText(notes);
 
   assertWithinMaxLength(trimmedNotes, MAX_NOTES_LENGTH, ERROR_MESSAGES.notesTooLong);
 

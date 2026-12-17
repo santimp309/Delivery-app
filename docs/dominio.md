@@ -19,6 +19,7 @@ El registro acepta `client` o ausencia de rol. Solicitar `operator` devuelve 403
 - `orders` guarda identificador, `user_id` obligatorio, dirección, ítems JSON, total, notas, estado y dos horas UTC. La clave foránea elimina los pedidos al borrar su usuario en SQLite. No existe operación HTTP de borrado.
 - Al crear, el servidor toma el propietario del JWT, asigna `pending` e ignora el estado, usuario y total declarados por el navegador. Los precios unitarios proceden del formulario. No hay catálogo para cotejarlos.
 - La dirección es texto obligatorio de hasta 200 caracteres. Las notas opcionales admiten hasta 500 y se guardan como `null` cuando faltan, son nulas o quedan vacías. Los límites se aplican tras recortar extremos y usan la longitud de cadenas de JavaScript.
+- Dirección y notas son texto plano. Se rechazan etiquetas HTML y caracteres de control C0, DEL y C1, con excepción de tabulaciones y saltos de línea (LF y CR). Se mantienen acentos, apóstrofes y comparaciones como `piso < 10`.
 - Entre 1 y 20 ítems. Cada nombre es texto no vacío. Cantidad entera positiva segura y precio numérico finito positivo. Se suman los productos y se redondea el total con `Math.round(suma * 100) / 100`. Se rechaza un resultado nulo, desbordado o sin representación entera segura en centavos.
 - Se rechazan etiquetas `script` en dirección, notas, productos, nombre y correo de alta. La interfaz muestra texto escapado. El JSON admite hasta 10 KiB.
 

@@ -79,7 +79,7 @@ Respuesta completa al crear (201) o consultar `GET /api/orders/10` (200). SQLite
 }
 ```
 
-- Dirección de 1 a 200 caracteres y notas opcionales de hasta 500 tras `trim`. Notas ausentes, nulas o en blanco se devuelven como `null`. No se admiten etiquetas script en estos textos ni en nombres de productos.
+- Dirección de 1 a 200 caracteres y notas opcionales de hasta 500 tras `trim`. Notas ausentes, nulas o en blanco se devuelven como `null`. Ambos campos son texto plano. Las etiquetas HTML y los controles C0, DEL y C1 se rechazan con 400 sin insertar el pedido, salvo tabulación, LF y CR. Se conservan comparaciones como `piso < 10` y saltos de línea interiores. Tampoco se admiten etiquetas script en nombres de productos.
 - De 1 a 20 ítems. Nombre obligatorio, `quantity` entero seguro desde 1 y `unit_price` número finito mayor que cero. Las cadenas numéricas se rechazan. El total redondeado a centavos debe ser positivo y seguro. Un incumplimiento devuelve 400 sin insertar.
 - Se ignoran `user_id`, `status` y `total_amount` enviados al crear. Solo el titular y los operadores pueden consultar el detalle. El identificador debe convertirse a entero positivo seguro. Si es inválido o no existe se devuelve 404. Si pertenece a otro cliente se devuelve 403.
 
